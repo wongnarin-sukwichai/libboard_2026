@@ -1,0 +1,70 @@
+<script setup>
+import { computed } from 'vue';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
+import {
+    faArrowRightFromBracket,
+    faArrowRightToBracket,
+    faArrowsRotate,
+    faBars,
+    faBuilding,
+    faCircleCheck,
+    faCircleExclamation,
+    faCircleInfo,
+    faCopy,
+    faCube,
+    faDisplay,
+    faGauge,
+    faMoon,
+    faPause,
+    faPen,
+    faPlay,
+    faPlus,
+    faRotate,
+    faScrewdriverWrench,
+    faUserCheck,
+    faUserSlash,
+    faUsers,
+    faXmark,
+} from '@fortawesome/free-solid-svg-icons';
+
+/**
+ * ไอคอน Font Awesome (Free) ผ่านชื่อสั้น — เพิ่มไอคอนใหม่: import จาก free-solid/regular/brands แล้วใส่ใน map
+ * ใช้: <Icon name="users" /> · ขนาดตามตัวอักษร (font-size) หรือระบุ :size="18" (px)
+ */
+const map = {
+    'log-in': faArrowRightToBracket,
+    'log-out': faArrowRightFromBracket,
+    refresh: faArrowsRotate,
+    menu: faBars,
+    building: faBuilding,
+    success: faCircleCheck,
+    error: faCircleExclamation,
+    info: faCircleInfo,
+    copy: faCopy,
+    cube: faCube,
+    kiosk: faDisplay,
+    gauge: faGauge,
+    moon: faMoon,
+    pause: faPause,
+    edit: faPen,
+    play: faPlay,
+    plus: faPlus,
+    reset: faRotate,
+    tools: faScrewdriverWrench,
+    'user-on': faUserCheck,
+    'user-off': faUserSlash,
+    users: faUsers,
+    x: faXmark,
+};
+
+const props = defineProps({
+    name: { type: String, required: true },
+    size: { type: Number, default: null },
+});
+
+const icon = computed(() => map[props.name] ?? faCircleInfo);
+</script>
+
+<template>
+    <FontAwesomeIcon :icon="icon" :style="size ? { fontSize: `${size}px` } : null" aria-hidden="true" />
+</template>

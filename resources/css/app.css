@@ -1,0 +1,196 @@
+/* ฟอนต์ Mornamchi (จาก ref/fonts) เก็บในโปรเจกต์ Vite รวมเข้า build ให้ ใช้ได้แม้ติดตั้งใต้ sub-path
+   มี 3 น้ำหนัก: Light 300 / Regular 400 / Bold 700 · ประกาศเป็นช่วงให้ 500 ใช้ Regular และ 600–900 ใช้ Bold */
+@font-face {
+    font-family: 'Mornamchi';
+    src: url('../fonts/Mornamchi-Light.woff2') format('woff2'), url('../fonts/Mornamchi-Light.woff') format('woff');
+    font-weight: 100 300;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Mornamchi';
+    src: url('../fonts/Mornamchi-Regular.woff2') format('woff2'), url('../fonts/Mornamchi-Regular.woff') format('woff');
+    font-weight: 400 500;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Mornamchi';
+    src: url('../fonts/Mornamchi-Bold.woff2') format('woff2'), url('../fonts/Mornamchi-Bold.woff') format('woff');
+    font-weight: 600 900;
+    font-display: swap;
+}
+
+@import 'tailwindcss';
+@import './dashboard.css';
+
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+@source '../**/*.vue';
+
+/* ธีมตามต้นแบบ: แถบหัวดำ เส้น/ปุ่มหลักเหลือง MSU Library #ffc40c (ตัวอักษรบนเหลืองเป็นดำเสมอ) พื้นงาช้าง */
+@theme {
+    --font-sans: 'Mornamchi', ui-sans-serif, system-ui, sans-serif;
+
+    --color-page: #f7f5ef;
+    --color-ink: #16150f;
+    --color-muted: #6f695c;
+    --color-line: #e6e2d6;
+    --color-line-strong: #d3cdbd;
+    --color-soft: #f6f2e6;
+    --color-bar: #111110; /* แถบหัว */
+
+    --color-gold-100: #fff3c2;
+    --color-gold-300: #ffdc66;
+    --color-gold-500: #ffc40c;
+    --color-gold-600: #e6ae00;
+    --color-gold-800: #5a4300;
+
+    --color-brick: #c4643a;
+    --color-ok: #46c98b;
+    --color-warn: #f2a33a;
+    --color-bad: #ef5a5a;
+
+    --shadow-card: 0 1px 2px rgba(22, 21, 15, 0.04), 0 10px 28px rgba(22, 21, 15, 0.08);
+    --shadow-gold: 0 6px 16px rgba(200, 150, 0, 0.25);
+}
+
+@layer base {
+    html {
+        color: var(--color-ink);
+        background: var(--color-page);
+    }
+
+    /* Tailwind v4 ไม่ใส่ cursor pointer ให้ปุ่มแล้ว */
+    button:not(:disabled),
+    [role='button']:not([aria-disabled='true']),
+    select:not(:disabled),
+    label:has(input[type='checkbox'], input[type='radio']) {
+        cursor: pointer;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-gold-500);
+        outline-offset: 2px;
+    }
+}
+
+/* คลาสส่วนกลาง (Tailwind v4: ประกาศเป็น @utility จึง @apply ต่อกันได้ และใส่ทับด้วย utility อื่นได้) */
+@utility card {
+    @apply rounded-2xl border border-line bg-white shadow-card;
+}
+
+@utility input {
+    @apply h-11 w-full rounded-xl border border-line-strong bg-white px-3 text-[15px] text-ink outline-none transition placeholder:text-muted/60 focus:border-gold-500 focus:ring-2 focus:ring-gold-500/25 disabled:bg-soft;
+}
+
+@utility label {
+    @apply mb-1.5 block text-sm font-bold text-ink;
+}
+
+@utility btn {
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility btn-primary {
+    @apply btn bg-gold-500 text-black shadow-gold hover:bg-gold-600;
+}
+
+@utility btn-dark {
+    @apply btn bg-bar text-white hover:bg-black;
+}
+
+@utility btn-outline {
+    @apply btn border border-line-strong bg-white text-ink hover:bg-soft;
+}
+
+@utility btn-ghost {
+    @apply btn text-ink hover:bg-soft;
+}
+
+@utility pill {
+    @apply inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold;
+}
+
+@utility field-error {
+    @apply mt-1 text-sm text-red-700;
+}
+
+/* fade ใช้ร่วมกัน: <Transition name="fade"> (modal, แผงสถิติ ฯลฯ) */
+.fade-enter-active,
+.fade-leave-active {
+    transition: opacity 0.2s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+    opacity: 0;
+}
+.modal-enter-active,
+.modal-leave-active {
+    transition: opacity 0.2s ease;
+}
+.modal-enter-active .modal-box,
+.modal-leave-active .modal-box {
+    transition: transform 0.25s cubic-bezier(0.21, 1.02, 0.73, 1);
+}
+.modal-enter-from,
+.modal-leave-to {
+    opacity: 0;
+}
+.modal-enter-from .modal-box,
+.modal-leave-to .modal-box {
+    transform: translateY(12px) scale(0.98);
+}
+
+/* toast (Components/FlashToast.vue) แบบโปรเจกต์ sstoey: เลื่อนเข้า/ออกทางขวา ซ้อนกันได้ แถบนับถอยหลัง hover แล้วหยุด */
+.toast-enter-active,
+.toast-leave-active {
+    transition:
+        opacity 0.35s ease,
+        transform 0.45s cubic-bezier(0.21, 1.02, 0.73, 1);
+}
+.toast-enter-from {
+    opacity: 0;
+    transform: translateX(110%) scale(0.95);
+}
+.toast-leave-to {
+    opacity: 0;
+    transform: translateX(110%);
+}
+.toast-leave-active {
+    position: absolute;
+    width: 100%;
+}
+.toast-move {
+    transition: transform 0.35s ease;
+}
+.toast-progress {
+    width: 100%;
+    animation-name: toast-countdown;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+}
+.toast-card:hover .toast-progress {
+    animation-play-state: paused;
+}
+@keyframes toast-countdown {
+    from { width: 100%; }
+    to { width: 0%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast-enter-active,
+    .toast-leave-active,
+    .toast-move,
+    .fade-enter-active,
+    .fade-leave-active,
+    .modal-enter-active,
+    .modal-leave-active,
+    .modal-enter-active .modal-box,
+    .modal-leave-active .modal-box {
+        transition: none;
+    }
+    .toast-enter-from,
+    .toast-leave-to {
+        transform: none;
+    }
+}

@@ -1,0 +1,770 @@
+/* =====================================================================
+   หน้าแรก: แดชบอร์ดโมเดลอาคาร (ย้ายจาก ref/msu-library-dashboard/index.html)
+   VOICE: ป้ายบอกทางของห้องสมุด (โหมดโฮโลแกรม = จอห้องควบคุมสีกรมท่า) แผงดำ ตัวอักษรทอง สงบและแม่นยำ
+   COLOUR: พื้นงาช้าง แถบหัวดำ เหลือง MSU Library #ffc40c อิฐ #c4643a
+   LAYOUT: แถบ KPI · โมเดลซ้าย แผงสถิติขวา · จอแคบ/kiosk เรียงลง
+   ขอบเขต: ทุกกฎอยู่ใต้ .dash (รากของ Pages/Home.vue) หรือคลาสบน body ที่ Home ใส่ให้ตอนเปิดหน้า
+   (dash-body, dash-dark, dash-holo, dash-kiosk) และถอดออกเมื่อออกจากหน้า → ไม่รั่วไปหน้าหลังบ้าน
+   ===================================================================== */
+
+body.dash-body {
+    --bg: #f7f5ef;
+    --ink: #16150f;
+    --card: #ffffff;
+    --card2: #f6f2e6;
+    --line: rgba(22, 21, 15, 0.1);
+    --txt: #16150f;
+    --mute: #6f695c;
+    --gold: #ffc40c;
+    --brick: #c4643a;
+    --ok: #46c98b;
+    --warn: #f2a33a;
+    --bad: #ef5a5a;
+    background:
+        radial-gradient(1100px 700px at 104% -8%, rgba(255, 210, 40, 0.42), rgba(255, 210, 40, 0) 62%),
+        radial-gradient(900px 520px at 92% 108%, rgba(255, 222, 110, 0.32), rgba(255, 222, 110, 0) 60%),
+        radial-gradient(1200px 600px at -10% 110%, rgba(255, 236, 170, 0.28), rgba(255, 236, 170, 0) 60%),
+        linear-gradient(115deg, #ffffff 0%, #fffdf8 45%, #fff7e0 100%) fixed;
+    color: var(--ink);
+    overflow-x: clip;
+}
+
+.dash {
+    font-size: 15px;
+    line-height: 1.5;
+}
+.dash *,
+.site-top * {
+    min-width: 0;
+}
+
+/* ---------- ปุ่มบนแถบหัว (Teleport จาก Home เข้า #header-tools) ---------- */
+.kbtn {
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid #3a3a36;
+    background: #222;
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+}
+.kbtn:hover {
+    background: #2d2d2a;
+}
+.kbtn[aria-pressed='true'] {
+    background: var(--gold, #ffc40c);
+    color: #111;
+    border-color: var(--gold, #ffc40c);
+    font-weight: 700;
+}
+
+/* ---------- KPI ---------- */
+.dash .kpis {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px max(2vw, 14px) 0;
+}
+.dash .kpi {
+    all: unset;
+    box-sizing: border-box;
+    display: block;
+    cursor: pointer;
+    background: var(--card);
+    color: var(--txt);
+    border-radius: 14px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.dash .kpi:hover {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px rgba(255, 196, 12, 0.25);
+}
+.dash .kpi:focus-visible {
+    outline: 2px solid var(--gold);
+}
+.dash .kpi > span {
+    display: block;
+    font-size: 13px;
+    color: var(--mute);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dash .kpi b {
+    display: block;
+    font-size: clamp(20px, 2vw, 26px);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.dash .kpi em {
+    font-style: normal;
+    font-size: 13px;
+    color: var(--mute);
+}
+.dash .kpi .up {
+    color: #1f9d63;
+}
+
+/* ---------- โมเดล + แผง ---------- */
+.dash .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: 12px;
+    padding: 12px max(2vw, 14px);
+    height: calc(100vh - 150px);
+    min-height: 600px;
+}
+.dash .stage {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--bg);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+.dash .gl {
+    position: absolute;
+    inset: 0;
+}
+.dash .gl canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+}
+.dash .loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--mute);
+    font-size: 14px;
+    pointer-events: none;
+}
+.dash .bar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+}
+.dash .seg {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--card);
+    border-radius: 12px;
+    pointer-events: auto;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+.dash .seg button {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--txt);
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: background 0.15s;
+}
+.dash .seg button[aria-pressed='true'] {
+    background: var(--gold);
+    color: #111;
+    font-weight: 700;
+}
+.dash .ttl {
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    pointer-events: none;
+    color: var(--ink);
+}
+.dash .ttl h1 {
+    margin: 0;
+    font-size: clamp(18px, 1.8vw, 24px);
+    line-height: 1.1;
+    font-weight: 700;
+}
+.dash .ttl p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: #6f6a62;
+}
+.dash .tip {
+    position: absolute;
+    pointer-events: none;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--txt);
+    font-size: 13px;
+    white-space: nowrap;
+    transform: translate(14px, 14px);
+    opacity: 0;
+    transition: opacity 0.12s;
+}
+.dash .tip b {
+    display: block;
+    font-size: 14px;
+}
+.dash .panel {
+    background: var(--card);
+    color: var(--txt);
+    border-radius: 16px;
+    padding: 16px;
+    overflow: auto;
+    border: 1px solid var(--line);
+}
+.dash .ph {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin-bottom: 12px;
+}
+.dash .num {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--gold);
+    color: #111;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+}
+.dash .ph h2 {
+    margin: 0;
+    font-size: 20px;
+    line-height: 1.2;
+    font-weight: 700;
+}
+.dash .ph p {
+    margin: 2px 0 0;
+    color: var(--mute);
+    font-size: 13px;
+}
+.dash .x {
+    margin-left: auto;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--card2);
+    color: var(--txt);
+    display: grid;
+    place-items: center;
+}
+.dash .photo {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16/9;
+    object-fit: cover;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    background: var(--card2);
+}
+.dash .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.dash .tile {
+    background: var(--card2);
+    border-radius: 12px;
+    padding: 10px 12px;
+}
+.dash .tile span {
+    display: block;
+    font-size: 13px;
+    color: var(--mute);
+}
+.dash .tile b {
+    display: block;
+    font-size: 24px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.dash .tile b small {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--mute);
+    margin-left: 4px;
+}
+.dash .tile em {
+    font-style: normal;
+    font-size: 12px;
+    color: #1f9d63;
+}
+.dash h3 {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--mute);
+    margin: 14px 0 6px;
+}
+.dash .fig {
+    position: relative;
+    height: 170px;
+}
+.dash .fig > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.dash .hb {
+    display: grid;
+    gap: 7px;
+}
+.dash .hb > div {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr) 56px;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+.dash .hb i {
+    display: block;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--card2);
+    overflow: hidden;
+}
+.dash .hb i em {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+    background: var(--gold);
+    transition: width 0.5s ease;
+}
+.dash .hb > div span:last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.dash .rooms {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+.dash .rooms div {
+    border-radius: 9px;
+    padding: 6px 8px;
+    font-size: 13px;
+    background: var(--card2);
+    border-left: 4px solid var(--ok);
+}
+.dash .rooms div small {
+    display: block;
+    color: var(--mute);
+    font-size: 12px;
+}
+.dash .rooms .use {
+    border-color: var(--bad);
+}
+.dash .rooms .soon {
+    border-color: var(--warn);
+}
+.dash .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+}
+.dash .list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--card2);
+    border-radius: 10px;
+    font-size: 14px;
+}
+.dash .list li span:last-child {
+    color: var(--mute);
+    white-space: nowrap;
+}
+.dash .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--mute);
+    margin-top: 6px;
+}
+.dash .legend i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    margin-right: 5px;
+    vertical-align: -1px;
+}
+.dash .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+}
+.dash .acts button {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--card2);
+    color: var(--txt);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.dash .acts button:first-child {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #111;
+    font-weight: 700;
+}
+.dash .src {
+    margin: 12px 0 0;
+    font-size: 12px;
+    color: var(--mute);
+}
+.dash code {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.dash .go {
+    display: grid;
+    gap: 6px;
+    margin-top: 6px;
+}
+.dash .go button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--card2);
+    color: var(--txt);
+    text-align: left;
+    transition: border-color 0.15s;
+}
+.dash .go button:hover {
+    border-color: var(--gold);
+}
+.dash .go button .num {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+}
+.dash .go button span:last-child {
+    margin-left: auto;
+    color: var(--mute);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+/* ---------- ส่วนรูปแบบ API ---------- */
+.dash .api {
+    padding: 0 max(2vw, 14px) 24px;
+}
+.dash .api details {
+    background: var(--card);
+    color: var(--txt);
+    border-radius: 16px;
+    padding: 14px 16px;
+}
+.dash .api summary {
+    cursor: pointer;
+    font-weight: 700;
+    min-height: 32px;
+}
+.dash .api p {
+    color: var(--mute);
+    font-size: 14px;
+    max-width: 70ch;
+    margin: 8px 0;
+}
+.dash .api pre {
+    background: #16150f;
+    color: #efeadf;
+    border-radius: 10px;
+    padding: 12px;
+    overflow-x: auto;
+    font-size: 12px;
+    line-height: 1.5;
+    max-height: 420px;
+    margin-top: 12px;
+}
+.dash .note {
+    font-size: 13px;
+    color: #6f6a62;
+    margin: 0 0 10px;
+}
+
+/* ---------- Kiosk ---------- */
+body.dash-kiosk .dash {
+    font-size: 17px;
+}
+body.dash-kiosk .dash .seg button,
+body.dash-kiosk .kbtn {
+    min-height: 54px;
+    padding: 0 20px;
+    font-size: 17px;
+}
+body.dash-kiosk .dash .kpi b {
+    font-size: 30px;
+}
+body.dash-kiosk .dash .acts button {
+    min-height: 56px;
+}
+body.dash-kiosk .login-btn {
+    display: none;
+}
+
+@media (max-width: 1180px) {
+    .dash .kpis {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .dash .wrap {
+        height: auto;
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .dash .stage {
+        height: 64vh;
+        min-height: 420px;
+    }
+}
+@media (max-width: 600px) {
+    .dash .kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .dash .stage {
+        height: 58vh;
+        min-height: 380px;
+    }
+    .dash .bar {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .dash .seg button {
+        padding: 0 11px;
+    }
+    .dash .rooms {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .site-top .live span {
+        display: none;
+    }
+}
+@media (orientation: portrait) and (min-width: 700px) {
+    body.dash-kiosk .dash .wrap {
+        grid-template-columns: minmax(0, 1fr);
+        height: auto;
+    }
+    body.dash-kiosk .dash .stage {
+        height: 56vh;
+    }
+    body.dash-kiosk .dash .kpis {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* ---------- การ์ดสีเข้ม ---------- */
+body.dash-dark {
+    --card: #161514;
+    --card2: #22201e;
+    --line: rgba(255, 255, 255, 0.09);
+    --txt: #f2eee8;
+    --mute: #9a948b;
+}
+body.dash-dark .dash .kpi,
+body.dash-dark .dash .panel {
+    border-color: transparent;
+}
+body.dash-dark .dash .kpi .up,
+body.dash-dark .dash .tile em {
+    color: #46c98b;
+}
+body.dash-dark .dash .hb i {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+/* ---------- โฮโลแกรม ---------- */
+body.dash-holo {
+    --bg: #05122e;
+    --ink: #dff1ff;
+    --card: rgba(9, 30, 74, 0.34);
+    --card2: rgba(40, 100, 190, 0.2);
+    --line: rgba(110, 180, 255, 0.22);
+    --txt: #e3f2ff;
+    --mute: #86a9d8;
+    --gold: #38d6ff;
+    background: radial-gradient(1400px 800px at 50% 0%, #0e2c6b, #05122e 70%) fixed;
+}
+body.dash-holo .site-top {
+    background: rgba(5, 20, 54, 0.88);
+    border-bottom: 1px solid rgba(80, 160, 255, 0.25);
+}
+body.dash-holo .site-top .kbtn {
+    background: rgba(9, 30, 74, 0.6);
+    border-color: rgba(110, 180, 255, 0.3);
+}
+body.dash-holo .site-top .kbtn[aria-pressed='true'] {
+    background: #38d6ff;
+    border-color: #38d6ff;
+    color: #04122e;
+}
+body.dash-holo .dash .kpi,
+body.dash-holo .dash .panel,
+body.dash-holo .dash .seg,
+body.dash-holo .dash .api details {
+    border: 1px solid rgba(110, 180, 255, 0.22);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    background: rgba(9, 30, 74, 0.34);
+}
+body.dash-holo .dash .stage {
+    background: transparent;
+    box-shadow: none;
+}
+body.dash-holo .dash .ttl h1 {
+    color: #e3f2ff;
+}
+body.dash-holo .dash .ttl p,
+body.dash-holo .dash .note {
+    color: #86a9d8;
+}
+body.dash-holo .dash .num,
+body.dash-holo .dash .seg button[aria-pressed='true'],
+body.dash-holo .dash .acts button:first-child {
+    color: #04122e;
+}
+body.dash-holo .dash .hb i {
+    background: rgba(255, 255, 255, 0.08);
+}
+body.dash-holo .dash .tile em,
+body.dash-holo .dash .kpi .up {
+    color: #46c98b;
+}
+body.dash-holo .dash .tile,
+body.dash-holo .dash .list li,
+body.dash-holo .dash .rooms div,
+body.dash-holo .dash .go button {
+    background: rgba(40, 100, 190, 0.16);
+}
+body.dash-holo .dash .panel,
+body.dash-holo .dash .kpi {
+    text-shadow: 0 1px 2px rgba(0, 10, 40, 0.6);
+}
+body.dash-holo .dash .api pre {
+    background: rgba(2, 10, 30, 0.7);
+}
+body.dash-holo .dash .tip {
+    background: rgba(6, 24, 62, 0.92);
+    border: 1px solid rgba(80, 160, 255, 0.35);
+}
+body.dash-holo .dash .kpi,
+body.dash-holo .dash .panel {
+    --c: #38d6ff;
+    background:
+        linear-gradient(90deg, transparent, var(--c), transparent) 50% 0/72% 1px no-repeat,
+        radial-gradient(120% 90% at 0% 100%, color-mix(in srgb, var(--c) 17%, transparent), transparent 62%),
+        linear-gradient(160deg, rgba(150, 210, 255, 0.16), rgba(150, 210, 255, 0) 42%),
+        rgba(9, 30, 74, 0.34);
+    box-shadow:
+        0 0 26px rgba(56, 170, 255, 0.14),
+        inset 0 1px 0 rgba(170, 230, 255, 0.1);
+}
+body.dash-holo .dash .seg,
+body.dash-holo .dash .api details {
+    background: linear-gradient(160deg, rgba(150, 210, 255, 0.14), rgba(150, 210, 255, 0) 50%), rgba(9, 30, 74, 0.34);
+    box-shadow: 0 0 20px rgba(56, 170, 255, 0.12);
+}
+body.dash-holo .dash .kpi:hover {
+    border-color: var(--c);
+    box-shadow:
+        0 0 0 1px var(--c),
+        0 0 26px color-mix(in srgb, var(--c) 35%, transparent);
+}
+.dash .kd {
+    display: none;
+}
+body.dash-holo .dash .kd {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c);
+    box-shadow:
+        0 0 8px var(--c),
+        0 0 2px var(--c);
+    margin-right: 7px;
+    vertical-align: 1px;
+}
+body.dash-holo .dash .panel .ph .num {
+    background: var(--c);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--c) 60%, transparent);
+}
+body.dash-holo .dash .panel {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(56, 214, 255, 0.45) transparent;
+}
+@media (min-width: 1181px) {
+    body.dash-holo .dash .wrap {
+        grid-template-columns: minmax(0, 1fr);
+        position: relative;
+    }
+    body.dash-holo .dash .panel {
+        position: absolute;
+        top: 12px;
+        right: max(2vw, 14px);
+        bottom: 16px;
+        width: 390px;
+        z-index: 2;
+    }
+    body.dash-holo .dash .stage {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: var(--hdr, 68px);
+        border-radius: 0;
+        z-index: 0;
+    }
+    body.dash-holo .site-top,
+    body.dash-holo .dash .kpis,
+    body.dash-holo .dash .api {
+        position: relative;
+        z-index: 2;
+    }
+    body.dash-holo .dash .bar {
+        top: calc(var(--kpiH, 130px) + 16px);
+        left: max(2vw, 14px);
+        right: calc(max(2vw, 14px) + 406px);
+    }
+    body.dash-holo .dash .ttl {
+        left: max(2vw, 14px);
+        bottom: 20px;
+    }
+}
