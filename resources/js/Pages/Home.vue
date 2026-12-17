@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import Icon from '@/Components/Icon.vue';
 import { notify } from '@/Components/FlashToast.vue';
+import PinModal from '@/Components/PinModal.vue';
 import StatsPanel from '@/dashboard/StatsPanel.vue';
 import { createBuildingScene, FONT } from '@/dashboard/buildingScene';
 import { HS, KC, kpis } from '@/dashboard/hotspots';
@@ -18,6 +19,7 @@ const props = defineProps({
 const data = ref(props.dashboard);
 const view = ref('all');
 const sel = ref(null);
+const pinFor = ref(null); // จุดที่ต้องใส่ PIN ก่อน (HS[k].locked) — เปิด modal แป้นตัวเลขแทนแผงสถิติ
 const holo = ref(false);
 const dark = ref(false);
 const kiosk = ref(false);
@@ -29,8 +31,8 @@ const kpiList = computed(() => kpis(data.value));
 const stageTitle = computed(() => (view.value === 'all' ? 'อาคารสำนักวิทยบริการ' : `อาคารสำนักวิทยบริการ · ชั้น ${view.value}`));
 const hint = computed(() => (kiosk.value ? 'แตะหมุดตัวเลขเพื่อดูข้อมูล · ไม่มีการใช้งาน 90 วินาทีจะกลับหน้าแรก' : 'แตะหมุดตัวเลขหรือพื้นที่ในอาคารเพื่อดูสถิติ'));
 const schema = computed(() => {
-    const { gate, circulation, seating, rooms, lab } = data.value;
-    return JSON.stringify({ gate, circulation, seating, rooms, lab }, null, 2);
+    const { gate, circulation, booths, nap, complab, carrels, rooms, lab } = data.value;
+    return JSON.stringify({ gate, circulation, booths, nap, complab, carrels, rooms, lab }, null, 2);
 });
 const floors = [['all', 'ภาพรวม'], [2, 'ชั้น 2'], [3, 'ชั้น 3'], [4, 'ชั้น 4']];
 
@@ -46,6 +48,10 @@ function select(k) {
     if (!k) {
         sel.value = null;
         scene?.setSelected(null);
+        return;
+    }
+    if (HS[k].locked) {
+        pinFor.value = k;
         return;
     }
     sel.value = k;
@@ -77,11 +83,12 @@ const save = (key, on) => {
         /* โหมดส่วนตัวบางเบราว์เซอร์เขียนไม่ได้ */
     }
 };
-const load = (key) => {
+const load = (key, def = false) => {
     try {
-        return localStorage.getItem(key) === '1';
+        const v = localStorage.getItem(key);
+        return v === null ? def : v === '1';
     } catch {
-        return false;
+        return def;
     }
 };
 function setDark(on) {
@@ -164,8 +171,8 @@ let headerRO = null;
 onMounted(async () => {
     document.body.classList.add('dash-body');
     setDark(load('libdash-dark'));
-    const h0 = load('libdash-holo');
-    if (h0) setHolo(true);
+    // ค่าเริ่มต้น: โฮโลแกรมเปิด (ถ้าผู้ใช้เคยปิดไว้ จำค่าใน localStorage) · หมุนอัตโนมัติเปิดทุกครั้งที่เข้าหน้า (ผู้ใช้ตั้ง 2026-12-17)
+    if (load('libdash-holo', true)) setHolo(true);
     setKiosk(window.location.hash === '#kiosk');
     window.addEventListener('hashchange', onHash);
     ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, idle, { passive: true }));
@@ -188,6 +195,8 @@ onMounted(async () => {
     });
     scene.applyRooms(data.value.rooms.list);
     if (holo.value) scene.setHolo(true);
+    spin.value = true;
+    scene.setAutoRotate(true);
     ready.value = true;
 
     pollTimer = setInterval(refresh, props.pollSeconds * 1000);
@@ -207,6 +216,7 @@ onBeforeUnmount(() => {
 
 <template>
     <Head title="หน้าแรก" />
+    <PinModal v-if="pinFor" :title="HS[pinFor].title" :sub="`หมุด ${HS[pinFor].n} · ใส่ PIN 4 หลัก`" :action="HS[pinFor].locked" @close="pinFor = null" />
 
     <!-- ปุ่มบนแถบหัว (ใน PublicLayout) -->
     <Teleport defer to="#header-tools">

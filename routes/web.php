@@ -5,12 +5,15 @@ use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DevLoginController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\SecretaryPinController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 // หน้าแรกสาธารณะ: แดชบอร์ดโมเดลอาคาร 3D + ข้อมูลที่หน้าเว็บดึงซ้ำทุก ~10 วินาที
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/data/dashboard', [HomeController::class, 'data'])->middleware('throttle:120,1');
+// หมุด 2C สำนักงานเลขานุการ: ตรวจ PIN (จำกัดครั้งใน controller)
+Route::post('/secretary/pin', [SecretaryPinController::class, 'store'])->middleware('throttle:30,1');
 
 // [DEV ONLY] URL จำลองเข้าระบบ /dev/login/admin และ /dev/login/staff (เฉพาะ APP_ENV=local) — ลบออกก่อนขึ้น host
 if (app()->isLocal()) {

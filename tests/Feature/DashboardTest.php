@@ -17,7 +17,7 @@ class DashboardTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Home', false)
                 ->has('dashboard.gate.hourly', 13)
-                ->has('dashboard.rooms.list', 12)
+                ->has('dashboard.rooms.list', 21)
                 ->where('openLogin', false));
     }
 
@@ -32,6 +32,6 @@ class DashboardTest extends TestCase
     {
         $this->getJson('/data/dashboard')
             ->assertOk()
-            ->assertJsonStructure(['gate' => ['in_today', 'hourly', 'by_floor'], 'circulation', 'seating', 'rooms' => ['list'], 'lab']);
+            ->assertJsonStructure(['gate' => ['in_today', 'hourly', 'by_floor'], 'circulation', 'booths' => ['list'], 'nap' => ['beds', 'hourly_in_use'], 'carrels' => ['seats', 'hourly_in_use'], 'complab' => ['pcs', 'hourly_in_use'], 'rooms' => ['list'], 'lab', 'isan' => ['visitors_today', 'hourly']]);
     }
 }

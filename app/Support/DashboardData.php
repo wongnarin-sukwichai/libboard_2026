@@ -19,9 +19,26 @@ class DashboardData
             'updated_at' => now()->toIso8601String(),
             'gate' => self::gate(),
             'circulation' => self::circulation(),
-            'seating' => self::seating(),
+            'booths' => self::booths(),
+            'nap' => self::nap(),
+            'complab' => self::complab(),
+            'carrels' => self::carrels(),
             'rooms' => self::rooms(),
             'lab' => self::lab(),
+            'isan' => self::isan(),
+        ];
+    }
+
+    /** ศูนย์สารนิเทศอีสานสิรินธร (หมุด 2D) · ยังไม่มีระบบจริง — ต่อไป: GET /api/isan/summary?date=today */
+    public static function isan(): array
+    {
+        return [
+            'visitors_today' => 74,
+            'inside_now' => self::jitter(9, 2, 0, 30),
+            'items_used' => 41,
+            'hourly' => [0, 4, 9, 8, 5, 6, 10, 11, 9, 7, 3, 2, 0],
+            'by_type' => ['นิสิต' => 52, 'อาจารย์/นักวิจัย' => 13, 'บุคคลภายนอก' => 9],
+            'top' => ['ผ้าไหมและผ้าทออีสาน', 'วรรณกรรมอีสาน (หนังสือผูก/ใบลาน)', 'ประวัติศาสตร์ท้องถิ่นมหาสารคาม'],
         ];
     }
 
@@ -53,15 +70,43 @@ class DashboardData
         ];
     }
 
-    /** ที่นั่งอ่าน ชั้น 3 · ต่อไป: GET /api/seating/live */
-    public static function seating(): array
+    /** ห้องย่อย ROOM 01–07 ชั้น 3 (จุด 3A) · ต่อไป: GET /api/booths/status · status: use | soon | free */
+    public static function booths(): array
     {
         return [
-            'seats' => 220,
-            'nap_total' => 16,
-            'nap_used' => self::jitter(11, 2, 0, 16),
-            'hourly_pct' => [12, 35, 52, 61, 70, 74, 78, 81, 76, 68, 60, 49, 30],
-            'zones' => [['Pavilion Zone', 14], ['โต๊ะกลาง', 41], ['ริมชั้นหนังสือ', 19]],
+            'uses_today' => 26,
+            'avg_minutes' => 74,
+            'hourly_in_use' => [1, 3, 5, 6, 6, 7, 6, 7, 6, 5, 4, 3, 1],
+            'list' => [
+                ['ROOM 01', 'use', 'ถึง 11:30'], ['ROOM 02', 'free', 'ว่าง'], ['ROOM 03', 'use', 'ถึง 12:00'], ['ROOM 04', 'soon', 'จอง 11:00'],
+                ['ROOM 05', 'use', 'ถึง 13:00'], ['ROOM 06', 'free', 'ว่าง'], ['ROOM 07', 'use', 'ถึง 11:30'],
+            ],
+        ];
+    }
+
+    /** Nap Zone ชั้น 3 (จุด 3B) · ต่อไป: GET /api/nap/summary?date=today */
+    public static function nap(): array
+    {
+        return [
+            'beds' => 6,
+            'in_use' => self::jitter(4, 1, 0, 6),
+            'users_today' => 47,
+            'avg_minutes' => 36,
+            'hourly_in_use' => [0, 1, 2, 2, 4, 5, 6, 5, 4, 3, 2, 1, 0],
+            'by_type' => ['ปริญญาตรี' => 39, 'บัณฑิตศึกษา' => 6, 'บุคลากร' => 2],
+        ];
+    }
+
+    /** ห้องคอมพิวเตอร์ ชั้น 3 (จุด 3C) · ต่อไป: GET /api/complab/summary?date=today */
+    public static function complab(): array
+    {
+        return [
+            'pcs' => 12,
+            'in_use' => self::jitter(8, 2, 0, 12),
+            'users_today' => 74,
+            'avg_minutes' => 48,
+            'hourly_in_use' => [2, 5, 8, 10, 7, 8, 10, 11, 10, 8, 5, 3, 1],
+            'by_use' => [['สืบค้น/ทำรายงาน', 34], ['พิมพ์งาน', 22], ['ฐานข้อมูลออนไลน์', 18]],
         ];
     }
 
@@ -69,18 +114,34 @@ class DashboardData
     public static function rooms(): array
     {
         return [
-            'bookings_today' => 38,
+            'bookings_today' => 64,
             'no_show' => 3,
-            'hourly_in_use' => [2, 6, 7, 8, 9, 10, 9, 10, 9, 8, 6, 4, 2],
+            'hourly_in_use' => [3, 9, 12, 14, 15, 16, 15, 17, 15, 13, 10, 6, 3],
+            // ลำดับตรงกับโมเดล (buildingScene.js ชั้น 4): C1–C5, B1–B8, A1–A8
             'list' => [
-                ['C1', 'use', 'ถึง 12:00'], ['C2', 'use', 'ถึง 11:30'], ['C3', 'free', 'ว่าง'], ['C4', 'use', 'ถึง 13:00'],
+                ['C1', 'use', 'ถึง 12:00'], ['C2', 'free', 'ว่าง'], ['C3', 'use', 'ถึง 11:30'], ['C4', 'soon', 'จอง 11:00'], ['C5', 'free', 'ว่าง'],
                 ['B1', 'soon', 'จอง 11:00'], ['B2', 'use', 'ถึง 12:30'], ['B3', 'free', 'ว่าง'], ['B4', 'use', 'ถึง 14:00'],
+                ['B5', 'use', 'ถึง 12:00'], ['B6', 'free', 'ว่าง'], ['B7', 'use', 'ถึง 13:30'], ['B8', 'free', 'ว่าง'],
                 ['A1', 'use', 'ถึง 11:30'], ['A2', 'free', 'ว่าง'], ['A3', 'use', 'ถึง 12:00'], ['A4', 'soon', 'จอง 11:30'],
+                ['A5', 'use', 'ถึง 13:00'], ['A6', 'use', 'ถึง 12:30'], ['A7', 'free', 'ว่าง'], ['A8', 'use', 'ถึง 14:00'],
             ],
         ];
     }
 
-    /** ห้องอบรมคอมพิวเตอร์ · ต่อไป: GET /api/lab/summary?date=today */
+    /** ห้องอ่านเดี่ยว (carrel) หน้าห้องเรียนรู้ ชั้น 4 (จุด 4C) · ของจริง 21 ห้อง (แถว 3·7·7·4) · ต่อไป: GET /api/carrels/summary?date=today */
+    public static function carrels(): array
+    {
+        return [
+            'seats' => 21,
+            'in_use' => self::jitter(13, 3, 0, 21),
+            'users_today' => 96,
+            'avg_minutes' => 65,
+            'hourly_in_use' => [2, 6, 10, 13, 12, 11, 14, 16, 15, 12, 9, 6, 2],
+            'by_type' => ['ปริญญาตรี' => 71, 'บัณฑิตศึกษา' => 19, 'บุคลากร' => 6],
+        ];
+    }
+
+    /** ห้องอบรมคอมพิวเตอร์ A412 (จุด 4A) · ต่อไป: GET /api/lab/summary?date=today */
     public static function lab(): array
     {
         return [

@@ -28,4 +28,7 @@ return [
     // รหัสผ่านสำรองใน modal login (บนเครื่องพัฒนาเปิดเสมอ)
     'password_login' => (bool) env('LOGIN_PASSWORD', true),
 
+    // PIN ของหมุด 2C สำนักงานเลขานุการ บนหน้าแรก (ตัวเลข 4 หลัก · เว้นว่าง = ปิดการเข้า)
+    'secretary_pin' => (string) env('SECRETARY_PIN', ''),
+
 ];

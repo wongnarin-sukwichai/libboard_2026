@@ -51,7 +51,7 @@ const maxOf = (rows) => Math.max(...rows.map((r) => r[1]), 1);
         <h3>จุดที่ดูสถิติได้</h3>
         <div class="go">
             <button v-for="(s, k) in HS" :key="k" type="button" @click="emit('select', k)">
-                <span class="num">{{ s.n }}</span><span>{{ s.title }}</span><span>ชั้น {{ s.floor }}</span>
+                <span class="num">{{ s.n }}</span><span>{{ s.title }}</span><span><Icon v-if="s.locked" name="lock" /> ชั้น {{ s.floor }}</span>
             </button>
         </div>
     </div>
