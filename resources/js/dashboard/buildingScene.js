@@ -6,7 +6,7 @@
    ใช้: const scene = createBuildingScene({ container, tip, hotspots, onPick, getKpiHeight })
      scene.setView('all' | 2 | 3 | 4, move = true)   เลือกดูทั้งอาคาร/ทีละชั้น
      scene.setSelected(key | null, focus = true)    เน้นจุด + เส้นนำทาง + บินกล้องไปหา
-     scene.setHolo(bool) · scene.applyRooms(list) · scene.setAutoRotate(bool) · scene.getAutoRotate()
+     scene.setHolo(bool) · scene.setAutoRotate(bool) · scene.getAutoRotate() · scene.holdRotate(bool)
      scene.resize() · scene.dispose()
    onPick(key | null) ถูกเรียกเมื่อผู้ใช้แตะหมุด/พื้นที่ (null = แตะที่ว่างตอนดูทีละชั้นและมีจุดที่เลือกอยู่)
    ===================================================================== */
@@ -36,6 +36,7 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
     const cam = new THREE.PerspectiveCamera(30, 1, 0.5, 500);
     const ctl = new OrbitControls(cam, R.domElement);
     ctl.enableDamping = true; ctl.maxPolarAngle = 1.38; ctl.minDistance = 10; ctl.maxDistance = 160; ctl.autoRotateSpeed = 0.5;
+    let rotate = false, held = false; // held = พักหมุนชั่วคราว (เปิด modal) โดยไม่ลืมว่าผู้ใช้เปิดหมุนไว้
     scene.add(new THREE.HemisphereLight(0xfffaf0, 0x8c9a70, 0.3));
     const sun = new THREE.DirectionalLight(0xfff4e6, 1.25);
     sun.position.set(30, 48, 22); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -655,8 +656,8 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
         roomUV(g, y, 0.661, 0.0, 0.714, 0.082, 'ห้องน้ำ'); roomUV(g, y, 0.714, 0.0, 0.773, 0.082, 'ห้องน้ำ');
         roomPoly(g, y, [[0.773, 0], [0.992, 0], [0.992, 0.164], [0.773, 0.164]], 'A407', [0.882, 0.152]); // International House ขยายชนขอบอาคาร
         roomPoly(g, y, [[0, 0.17], [0.17, 0], [0.261, 0], [0.261, 0.164], [0.2, 0.189], [0.2, 0.234], [0, 0.234]], 'ห้องบุญชนะ', [0.12, 0.17]);
-        // ห้องเรียนรู้ C (5 ห้อง: ซ้าย 2 · กลาง 1 · ขวา 2) · B, A (ห้องละ 8: แถวละ 4 มีทางเดินกลาง) — ลำดับตรงกับ DashboardData::rooms() list
-        const sr = [], rg = new THREE.Group(); g.add(rg);
+        // ห้องเรียนรู้ C (5 ห้อง: ซ้าย 2 · กลาง 1 · ขวา 2) · B, A (ห้องละ 8: แถวละ 4 มีทางเดินกลาง)
+        const rg = new THREE.Group(); g.add(rg);
         // C: บน 2 (C4 ซ้าย, C5 ขวา) · ห้องเล็กกลางซ้าย C3 (ข้างทางเดิน "ห้องเรียนรู้ C") · ล่าง 2 (C2 ซ้าย, C1 ขวา) ติดกับ B
         // A, B: แถวล่างเลข 1–4 จากขวา (ฝั่งทางเดิน) ไปซ้าย · แถวบนเลข 5–8 จากซ้ายไปขวา (ผู้ใช้กำหนด)
         const XU = [0, 0.051, 0.098, 0.149, 0.2], R = {
@@ -665,10 +666,8 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
         [['B', 0.418, 0.47, 0.505, 0.554], ['A', 0.554, 0.602, 0.638, 0.689]].forEach(([L, t0, t1, b0, b1]) => {
             for (let i = 0; i < 4; i++) { R[`${L}${i + 1}`] = [XU[3 - i], b0, XU[4 - i], b1]; R[`${L}${i + 5}`] = [XU[i], t0, XU[i + 1], t1]; }
         });
-        ['C1', 'C2', 'C3', 'C4', 'C5', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8'].forEach((nm) => sr.push(roomUV(rg, y, ...R[nm], nm)));
+        ['C1', 'C2', 'C3', 'C4', 'C5', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8'].forEach((nm) => roomUV(rg, y, ...R[nm], nm));
         own(rg, 'rooms');
-        sr.forEach((r) => { const f = r.userData.floor; f.material = f.material.clone(); f.userData.status = true; });
-        FL[4].studyRooms = sr;
         // ห้องน้ำ (H) + กลุ่มงาน IT (รวมห้องเซิร์ฟเวอร์แล้ว · ขยายชนขอบอาคาร)
         roomUV(g, y, 0, 0.689, 0.123, 0.742, 'ห้องน้ำ'); roomUV(g, y, 0, 0.742, 0.123, 0.795, 'ห้องน้ำ');
         roomPoly(g, y, [[0, 0.795], [0.2, 0.795], [0.2, 0.992], [0, 0.992]], 'กลุ่มงาน IT', [0.1, 0.89]);
@@ -764,12 +763,12 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
             band(-8, 0, 'ห้อง Studio', null, [LEFT]);
             band(0, 6.4, 'A412', 'lab', [], true);
             band(8.2, 14.3, 'A411');
-            band(16.1, 22.5, 'A410', null, [], true);
+            band(16.1, 22.5, 'A410', 'a410', [], true);
             band(22.5, 40, 'กลุ่มงานผลิตสื่อฯ', null, [TOP]); // ปลายยาวไปชนขอบอาคารแบบห้อง Studio
             // พื้นที่ลิฟต์ซ้าย–ขวาห้อง A411 (กว้างเท่ากัน): ห้องสีเทาทึบชิดขอบอาคาร ไม่แสดงรายละเอียด
             [[6.4, 8.2], [14.3, 16.1]].forEach(([s0, s1]) => g.add(prism(bandPoly(s0, s1), [], 0.95, y, grey)));
             labFill(F(0, 0), ax, nx, 6.4, Math.min(depth(0.3), depth(6.1)) - 0.1, 'lab', true);
-            labFill(F(16.1, 0), ax, nx, 6.4, Math.min(depth(16.4), depth(22.2)) - 0.1, null, true);
+            labFill(F(16.1, 0), ax, nx, 6.4, Math.min(depth(16.4), depth(22.2)) - 0.1, 'a410', true);
             { const O = P(0.773, 0.0084); labFill(O, [0, 1], [1, 0], (0.164 - 0.0084) * FD, (0.992 - 0.773) * FW); } // A407: แถวตามแนวตั้ง หันไปผนังขวา เวทีวิทยากรชิดขอบเหมือน A412/A410
 
             // หน้าห้องตามรูป: A412 / A410 = อิฐล่าง + กระจก + แถบเหลือง–ดำ MSU · International House (A407) = กรอบขาว + กระจก + ป้ายชื่อ
@@ -856,13 +855,16 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
         const p = [new THREE.Vector3(o[0], 0.15, o[1]), new THREE.Vector3(st[0], FH + 0.1, st[1]), new THREE.Vector3(dr[0], y2, dr[1]), V(0.593, 0.595, y2)];
         if (k === 'gate') return p;
         if (k === 'counter') return p.concat([V(0.6, 0.54, y2), V(0.59, 0.485, y2)]);
+        if (k === 'secretary') return p.concat([V(0.5, 0.435, y2), V(0.2, 0.435, y2), V(0.09, 0.435, y2)]); // โถงกลาง → ประตูสำนักงานเลขานุการ
         if (k === 'isan') return p.concat([V(0.5, 0.42, y2), V(0.4, 0.24, y2), V(0.355, 0.17, y2), V(0.3, 0.09, y2)]);
         // ขึ้นบันไดกลางโถง → สะพานลงสนามหญ้า (จุด I) ชั้น 3
         p.push(V(0.47, 0.4, y2), V(0.39, 0.26, y2), V(0.3, 0.34, (y2 + y3) / 2), V(0.36, 0.28, y3), V(0.37, 0.205, y3));
         if (k === 'booths') return p.concat([V(0.64, 0.205, y3), V(0.67, 0.3, y3), V(0.656, 0.465, y3)]);
         if (k === 'nap') return p.concat([V(0.75, 0.205, y3), V(0.93, 0.27, y3), V(0.86, 0.4, y3)]);
         if (k === 'complab') return p.concat([V(0.2, 0.205, y3), V(0.185, 0.26, y3), V(0.185, 0.612, y3), V(0.09, 0.612, y3)]);
-        p.push(V(0.36, 0.28, y3), V(0.3, 0.34, (y3 + y4) / 2), V(0.36, 0.28, y4), V(0.37, 0.205, y4), V(0.235, 0.205, y4));
+        p.push(V(0.36, 0.28, y3), V(0.3, 0.34, (y3 + y4) / 2), V(0.36, 0.28, y4), V(0.37, 0.205, y4));
+        if (k === 'a410') return p.concat([V(0.66, 0.205, y4), V(0.632, 0.257, y4), V(0.69, 0.343, y4)]); // ทางเดินบน → หน้าห้อง A410
+        p.push(V(0.235, 0.205, y4));
         if (k === 'carrels') return p.concat([V(0.235, 0.43, y4)]);
         if (k === 'rooms') return p.concat([V(0.235, 0.487, y4), V(0.1, 0.487, y4)]);
         return p.concat([V(0.235, 0.6, y4), V(0.3, 0.615, y4), V(0.4, 0.66, y4)]);
@@ -944,7 +946,7 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
         const ol = offset(OUT, 0.6).map((p) => new THREE.Vector3(p[0], 0.05, p[1]));
         holoG.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(ol), new THREE.LineBasicMaterial({ color: 0x38d6ff })));
     }
-    const HOTC = { gate: 0x38d6ff, counter: 0xffd34d, secretary: 0xff9a6b, isan: 0xff6bc1, booths: 0x4dff9a, nap: 0xc6f06b, carrels: 0xffb86b, complab: 0x5ee0c8, rooms: 0x8c9bff, lab: 0xd08bff };
+    const HOTC = { gate: 0x38d6ff, counter: 0xffd34d, secretary: 0xff9a6b, isan: 0xff6bc1, booths: 0x4dff9a, nap: 0xc6f06b, carrels: 0xffb86b, complab: 0x5ee0c8, rooms: 0x8c9bff, lab: 0xd08bff, a410: 0xff8f8f };
     const HG = {
         base: new THREE.MeshStandardMaterial({ color: 0x1c5fc4, emissive: 0x0a3a90, emissiveIntensity: 0.7, transparent: true, opacity: 0.12, depthWrite: false, roughness: 0.4 }),
         glass: new THREE.MeshStandardMaterial({ color: 0x3aa0ff, emissive: 0x0b4fb0, emissiveIntensity: 0.6, transparent: true, opacity: 0.2, depthWrite: false }),
@@ -958,7 +960,7 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
     const BUILD = [];
     (function collect(o) {
         if (o === siteG || o === holoG || o.userData.skip || o.isSprite) return;
-        if (o.isMesh && !o.userData.label && !o.userData.status) BUILD.push(o);
+        if (o.isMesh && !o.userData.label) BUILD.push(o);
         o.children.forEach(collect);
     })(scene);
     BUILD.forEach((m) => {
@@ -989,7 +991,7 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
     }
 
     /* ================= view state ================= */
-    let view = 'all', sel = null, hover = null, tween = null, rooms = [];
+    let view = 'all', sel = null, hover = null, tween = null;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
     const aspectK = () => (cam.aspect < 0.8 ? 1.85 : cam.aspect < 1.3 ? 1.3 : 1);
@@ -1028,16 +1030,6 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
         sel = k || null; buildRoute(sel); applyHL();
         if (sel && focus) focusPin(sel);
     }
-    function applyRooms(list) {
-        rooms = list || [];
-        const sr = FL[4].studyRooms;
-        rooms.forEach((r, i) => {
-            if (!sr[i]) return;
-            const m = sr[i].userData.floor.material;
-            const c = r[1] === 'use' ? 0xe8a29a : r[1] === 'soon' ? 0xf0cf8e : 0xb9dfc3, hc = r[1] === 'use' ? 0xff5a6e : r[1] === 'soon' ? 0xffc247 : 0x3dff9e;
-            m.color.setHex(holo ? hc : c); m.emissive.setHex(holo ? hc : 0); m.emissiveIntensity = holo ? 0.55 : 1; m.transparent = holo; m.opacity = holo ? 0.55 : 1;
-        });
-    }
     function setHolo(on) {
         holo = on;
         scene.background.setHex(on ? HBG : BG); scene.fog.color.setHex(on ? HBG : BG); scene.fog.near = on ? 140 : 110; scene.fog.far = on ? 300 : 230;
@@ -1051,7 +1043,7 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
             Pn.ring.material.color.setHex(on ? 0x38d6ff : 0xf2c230); Pn.stem.material.color.setHex(on ? 0x38d6ff : 0x161514);
         });
         if (route) [route.m, route.under, route.head].forEach((o) => o.material.color.setHex(routeCol()));
-        applyHoloFloors(); applyRooms(rooms); applyHL(); setTimeout(resize, 30);
+        applyHoloFloors(); applyHL(); setTimeout(resize, 30);
     }
 
     /* ================= picking ================= */
@@ -1150,9 +1142,9 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
         setView,
         setSelected,
         setHolo,
-        applyRooms,
-        setAutoRotate: (on) => { ctl.autoRotate = on; },
-        getAutoRotate: () => ctl.autoRotate,
+        setAutoRotate: (on) => { rotate = on; ctl.autoRotate = rotate && !held; },
+        getAutoRotate: () => rotate,
+        holdRotate: (on) => { held = on; ctl.autoRotate = rotate && !held; },
         resize,
         dispose,
     };

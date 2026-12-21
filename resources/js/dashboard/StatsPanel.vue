@@ -1,8 +1,11 @@
 <script setup>
 import { computed } from 'vue';
+import AnimatedNumber from '@/Components/AnimatedNumber.vue';
+import FadeSwap from '@/Components/FadeSwap.vue';
 import Icon from '@/Components/Icon.vue';
+import HBars from '@/dashboard/HBars.vue';
 import HourlyChart from '@/dashboard/HourlyChart.vue';
-import { HS, fmt, inside } from '@/dashboard/hotspots';
+import { HOURS, HS, monthRange } from '@/dashboard/hotspots';
 import { url } from '@/utils/url';
 
 // แผงสถิติด้านขวา: ไม่ได้เลือกจุด = ภาพรวมวันนี้ · เลือกจุด = การ์ด กราฟ ส่วนเสริม ปุ่ม ของจุดนั้น
@@ -10,12 +13,26 @@ const props = defineProps({
     sel: { type: String, default: null },
     data: { type: Object, required: true },
     theme: { type: String, default: 'light' },
+    tab: { type: String, default: null }, // แท็บที่เลือก (เฉพาะจุดที่มี HS.tabs เช่น 2C)
 });
-const emit = defineEmits(['select', 'action']);
+const emit = defineEmits(['select', 'tab', 'action', 'usage']);
 
 const h = computed(() => (props.sel ? HS[props.sel] : null));
-const floorRows = computed(() => Object.entries(props.data.gate.by_floor).map(([k, v]) => [`ชั้น ${k}`, v]));
-const maxOf = (rows) => Math.max(...rows.map((r) => r[1]), 1);
+// กราฟ 'peak' (3A/3B/4B): บอกช่วงที่คนใช้มากที่สุดใต้กราฟ
+const peak = computed(() => {
+    if (h.value?.chart?.[3] !== 'peak' || noData.value) return null;
+    const arr = h.value.chart[1](props.data), v = Math.max(...arr), i = arr.indexOf(v);
+    return v > 0 ? { v, range: `${HOURS[i]}:00–${+HOURS[i] + 1}:00 น.` } : { v: 0 };
+});
+// แสดงข้อความแทนตัวเลข: จุดที่ยังไม่มีระบบเก็บสถิติ (HS.empty) หรือดึงข้อมูลจาก LibRoom ไม่ได้
+const tabNow = computed(() => h.value?.tabs?.find((t) => t.key === props.tab) ?? h.value?.tabs?.[0] ?? null);
+const noData = computed(() => {
+    if (tabNow.value?.empty) return [`ยังไม่มีข้อมูลงาน${tabNow.value.label}`, 'จะแสดงที่นี่เมื่อเริ่มนำข้อมูลเข้าระบบ'];
+    if (h.value?.empty) return ['ยังไม่มีข้อมูลสถิติ', 'จะแสดงที่นี่เมื่อเริ่มเก็บข้อมูลของจุดนี้'];
+    if (h.value?.top && !props.data[props.sel]) return ['ยังไม่มีข้อมูลจากระบบ LibRoom', 'จะแสดงเมื่อเชื่อมต่อได้'];
+    return null;
+});
+const top = computed(() => (!noData.value && h.value?.top?.(props.data)) || null); // ส่วนก่อนกราฟ (แยกตามห้อง ของ 3A/3B/4B)
 </script>
 
 <template>
@@ -31,22 +48,17 @@ const maxOf = (rows) => Math.max(...rows.map((r) => r[1]), 1);
         <div class="tiles">
             <div class="tile">
                 <span>ผู้เข้าใช้วันนี้</span>
-                <b>{{ fmt(data.gate.in_today) }}<small>คน</small></b>
+                <b><AnimatedNumber :value="data.gate.in_today" /><small>คน</small></b>
                 <em>+{{ data.gate.vs_yesterday_pct }}% จากเมื่อวาน</em>
             </div>
             <div class="tile">
-                <span>อยู่ในอาคารตอนนี้</span>
-                <b>{{ fmt(inside(data)) }}<small>คน</small></b>
+                <span>ผู้เข้าใช้เดือนนี้</span>
+                <b><AnimatedNumber :value="data.gate.in_month" /><small>คน</small></b>
+                <em>{{ monthRange() }}</em>
             </div>
         </div>
         <h3>ผู้เข้าใช้ต่อชั่วโมง (คน) · แท่งที่เน้นคือชั่วโมงปัจจุบัน</h3>
         <HourlyChart :values="data.gate.hourly" unit=" คน" :theme="theme" />
-        <h3>คนในแต่ละชั้นตอนนี้</h3>
-        <div class="hb">
-            <div v-for="r in floorRows" :key="r[0]">
-                <span>{{ r[0] }}</span><i><em :style="{ width: (r[1] / maxOf(floorRows)) * 100 + '%' }" /></i><span>{{ fmt(r[1]) }} คน</span>
-            </div>
-        </div>
         <p class="src">หุ่นคนในโมเดลเป็นภาพประกอบ ไม่ได้แสดงจำนวนคนจริง</p>
         <h3>จุดที่ดูสถิติได้</h3>
         <div class="go">
@@ -66,42 +78,46 @@ const maxOf = (rows) => Math.max(...rows.map((r) => r[1]), 1);
             </div>
             <button type="button" class="x" aria-label="ปิด" @click="emit('select', null)"><Icon name="x" :size="18" /></button>
         </div>
-        <img v-if="h.img" class="photo" :src="url(h.img)" :alt="h.title">
+        <img v-if="h.img" class="photo" :class="{ slim: top }" :src="url(h.img)" :alt="h.title">
+        <div v-if="h.tabs" class="ptabs" role="group" aria-label="เลือกงาน">
+            <button v-for="t in h.tabs" :key="t.key" type="button" :aria-pressed="t.key === tabNow.key" @click="emit('tab', t.key)">{{ t.label }}</button>
+        </div>
+        <FadeSwap v-if="noData">
+            <div :key="noData[0]" class="nodata"><Icon name="chart" :size="26" /><b>{{ noData[0] }}</b><span>{{ noData[1] }}</span></div>
+        </FadeSwap>
+        <template v-else>
         <div class="tiles">
             <div v-for="t in h.tiles(data)" :key="t[0]" class="tile">
                 <span>{{ t[0] }}</span>
-                <b>{{ t[1] }}<small v-if="t[2]">{{ t[2] }}</small></b>
+                <b><AnimatedNumber :value="t[1]" /><small v-if="t[2]">{{ t[2] }}</small></b>
                 <em v-if="t[3]">{{ t[3] }}</em>
             </div>
         </div>
+        <template v-if="top">
+            <h3>{{ top.title }}</h3>
+            <HBars :rows="top.rows" :unit="top.unit" :two="top.two" />
+        </template>
         <h3>{{ h.chart[0] }}</h3>
-        <HourlyChart :values="h.chart[1](data)" :unit="h.chart[2]" :theme="theme" />
+        <HourlyChart :values="h.chart[1](data)" :unit="h.chart[2]" :theme="theme" :peak="h.chart[3] === 'peak'" />
+        <p v-if="peak" class="peak"><template v-if="peak.v">คนใช้มากที่สุดช่วง <b>{{ peak.range }}</b> · <AnimatedNumber :value="peak.v" /> คน</template><template v-else>เดือนนี้ยังไม่มีผู้ใช้</template></p>
 
         <template v-for="(blk, bi) in h.extra(data)" :key="bi">
             <h3>{{ blk.title }}</h3>
-            <div v-if="blk.type === 'bars'" class="hb">
-                <div v-for="r in blk.rows" :key="r[0]">
-                    <span>{{ r[0] }}</span><i><em :style="{ width: (r[1] / maxOf(blk.rows)) * 100 + '%' }" /></i><span>{{ fmt(r[1]) }} {{ blk.unit }}</span>
-                </div>
-            </div>
+            <HBars v-if="blk.type === 'bars'" :rows="blk.rows" :unit="blk.unit" />
             <ul v-else-if="blk.type === 'list'" class="list">
-                <li v-for="(it, ii) in blk.items" :key="ii"><span>{{ it[0] }}</span><span>{{ it[1] }}</span></li>
+                <li v-for="(it, ii) in blk.items" :key="ii"><span>{{ it[0] }}</span><span><AnimatedNumber :value="it[1]" /></span></li>
             </ul>
-            <template v-else-if="blk.type === 'rooms'">
-                <div class="rooms">
-                    <div v-for="r in blk.list" :key="r[0]" :class="r[1]">{{ r[0] }}<small>{{ r[2] }}</small></div>
-                </div>
-                <div class="legend">
-                    <span><i style="background: var(--ok)" />ว่าง</span>
-                    <span><i style="background: var(--warn)" />มีจองเร็ว ๆ นี้</span>
-                    <span><i style="background: var(--bad)" />กำลังใช้</span>
-                </div>
-            </template>
         </template>
 
-        <div class="acts">
-            <button v-for="a in h.acts" :key="a" type="button" @click="emit('action', a)">{{ a }}</button>
+        </template>
+
+        <div v-if="h.acts" class="acts">
+            <template v-for="a in h.acts" :key="a.label ?? a">
+                <a v-if="a.href" class="go-link" :href="a.href" target="_blank" rel="noopener">{{ a.label }} ↗</a>
+                <button v-else-if="a.open" type="button" :disabled="!data.usage" @click="emit(a.open)"><Icon :name="a.icon" /> {{ a.label }}</button>
+                <button v-else type="button" @click="emit('action', a)">{{ a }}</button>
+            </template>
         </div>
-        <p class="src">เส้นประในโมเดลคือเส้นทางเดินจากประตูทางเข้า · แหล่งข้อมูล: <code>{{ h.api }}</code><template v-if="data.mock"> · ข้อมูลจำลอง</template></p>
+        <p class="src">เส้นประในโมเดลคือเส้นทางเดินจากประตูทางเข้า</p>
     </div>
 </template>

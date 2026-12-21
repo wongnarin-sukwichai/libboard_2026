@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\DashboardData;
+use App\Support\LibRoomStats;
 use Illuminate\Http\JsonResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,6 +23,8 @@ class HomeController extends Controller
     /** ข้อมูลล่าสุดให้หน้าแรกดึงซ้ำเป็นระยะ */
     public function data(): JsonResponse
     {
+        LibRoomStats::refreshIfStale();
+
         return response()->json(DashboardData::current())->header('Cache-Control', 'no-store');
     }
 }

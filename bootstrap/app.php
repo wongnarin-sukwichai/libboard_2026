@@ -7,6 +7,10 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
+// ห้ามเขียน .env ลง environment ของโปรเซส: Apache บน Windows (XAMPP) เป็น thread ใช้ร่วมกันทุกเว็บ
+// ตอน LibBoard เรียก API ของ LibRoom บนเครื่องเดียวกัน ค่า DB_DATABASE จะรั่วไปทำให้ LibRoom เปิดฐานข้อมูลผิดตัว
+Illuminate\Support\Env::disablePutenv();
+
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',

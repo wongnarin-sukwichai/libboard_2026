@@ -33,7 +33,7 @@ defineExpose({ close });
                 class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 p-4 sm:p-8"
                 @mousedown.self="close"
             >
-                <div class="modal-box card w-full p-0" :class="props.width" role="dialog" aria-modal="true" :aria-label="title">
+                <div class="modal-box card w-full p-0 text-ink" :class="props.width" role="dialog" aria-modal="true" :aria-label="title">
                     <div class="flex items-center justify-between border-b border-line px-5 py-4">
                         <h2 class="text-lg font-bold">{{ title }}</h2>
                         <button type="button" class="btn-ghost h-9 px-2.5" aria-label="ปิด" @click="close">

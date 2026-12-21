@@ -5,13 +5,13 @@ import Modal from '@/Components/Modal.vue';
 import Icon from '@/Components/Icon.vue';
 
 // แป้นตัวเลข PIN 4 หลัก (หมุด 2C สำนักงานเลขานุการ) — กดปุ่มหรือพิมพ์จากคีย์บอร์ด (0–9, Backspace, Enter)
-// ครบ 4 หลักส่งตรวจอัตโนมัติที่ POST /secretary/pin · ถูก = server ส่ง flash success แล้วปิด · ผิด = แสดงใต้จุด + สั่น
+// ครบ 4 หลักส่งตรวจอัตโนมัติที่ POST /secretary/pin · ถูก = server ส่ง flash success แล้วปิด + emit success (Home เปิดแผง) · ผิด = แสดงใต้จุด + สั่น
 const props = defineProps({
     title: { type: String, default: 'ใส่ PIN' },
     sub: { type: String, default: '' },
     action: { type: String, default: '/secretary/pin' },
 });
-const emit = defineEmits(['close']);
+const emit = defineEmits(['close', 'success']);
 
 const LEN = 4;
 const modal = ref(null);
@@ -23,7 +23,10 @@ function submit() {
     form.post(props.action, {
         preserveScroll: true,
         preserveState: true,
-        onSuccess: () => modal.value?.close(),
+        onSuccess: () => {
+            emit('success');
+            modal.value?.close();
+        },
         onError: () => {
             form.reset('pin');
             shake.value = false;

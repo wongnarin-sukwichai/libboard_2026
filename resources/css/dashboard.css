@@ -159,27 +159,62 @@ body.dash-body {
     gap: 8px;
     pointer-events: none;
 }
+/* แถบเลือกชั้น / โฮโลแกรม–หมุน–รีเซ็ต: กระจกฝ้าชุดเดียวกับเมนูลอยซ้าย (.fnav) (ผู้ใช้ขอ 2026-12-18) */
 .dash .seg {
     display: flex;
-    gap: 4px;
-    padding: 4px;
-    background: var(--card);
-    border-radius: 12px;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 16px;
     pointer-events: auto;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.12);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: background 0.2s, box-shadow 0.2s;
+}
+.dash .seg:hover {
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
 }
 .dash .seg button {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 14px;
     border: 0;
-    border-radius: 9px;
+    border-radius: 12px;
     background: transparent;
     color: var(--txt);
     white-space: nowrap;
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    transition: background 0.15s;
+    transition: background 0.15s, color 0.15s;
+}
+.dash .seg button:hover:not([aria-pressed='true']) {
+    background: rgba(255, 196, 12, 0.22);
+}
+.dash .seg button:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+body.dash-dark:not(.dash-holo) .dash .seg {
+    background: rgba(22, 21, 20, 0.7);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+body.dash-dark:not(.dash-holo) .dash .seg:hover {
+    background: rgba(22, 21, 20, 0.95);
+}
+body.dash-holo .dash .seg button:hover:not([aria-pressed='true']) {
+    background: rgba(56, 214, 255, 0.25);
+}
+body.dash-holo .dash .seg button[aria-pressed='true'] {
+    box-shadow: 0 0 14px rgba(56, 214, 255, 0.5);
+}
+@media (prefers-reduced-motion: reduce) {
+    .dash .seg,
+    .dash .seg button {
+        transition: none;
+    }
 }
 .dash .seg button[aria-pressed='true'] {
     background: var(--gold);
@@ -203,6 +238,121 @@ body.dash-body {
     margin: 4px 0 0;
     font-size: 13px;
     color: #6f6a62;
+}
+
+/* เมนูลอยซ้าย (Home.vue .fnav): แถบไอคอนกระจกฝ้า ชี้แล้วขึ้นชื่อ · เลือกอยู่ = พื้นเหลืองตัวดำ (แบบ mskresilience ปรับเข้าธีม) */
+.dash .fnav {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.12);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: background 0.2s, box-shadow 0.2s;
+}
+.dash .fnav:hover {
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+}
+.dash .fnav button {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 17px;
+    color: var(--txt);
+    background: rgba(0, 0, 0, 0.04);
+    transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+.dash .fnav button:hover {
+    background: rgba(255, 196, 12, 0.22);
+    transform: scale(1.06);
+}
+.dash .fnav button[aria-current='page'] {
+    background: var(--gold);
+    color: #111;
+}
+.dash .fnav button:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+.dash .fnav-tip {
+    position: absolute;
+    left: calc(100% + 14px);
+    top: 50%;
+    transform: translate(-6px, -50%);
+    padding: 6px 11px;
+    border-radius: 9px;
+    background: #111110;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s, transform 0.15s;
+}
+.dash .fnav button:hover .fnav-tip,
+.dash .fnav button:focus-visible .fnav-tip {
+    opacity: 1;
+    transform: translate(0, -50%);
+}
+body.dash-dark:not(.dash-holo) .dash .fnav {
+    background: rgba(22, 21, 20, 0.7);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+body.dash-dark:not(.dash-holo) .dash .fnav:hover {
+    background: rgba(22, 21, 20, 0.95);
+}
+body.dash-dark:not(.dash-holo) .dash .fnav button {
+    background: rgba(255, 255, 255, 0.06);
+}
+body.dash-holo .dash .fnav {
+    background: linear-gradient(160deg, rgba(150, 210, 255, 0.14), rgba(150, 210, 255, 0) 50%), rgba(9, 30, 74, 0.4);
+    border-color: rgba(110, 180, 255, 0.22);
+    box-shadow: 0 0 20px rgba(56, 170, 255, 0.12);
+}
+body.dash-holo .dash .fnav button {
+    background: rgba(40, 100, 190, 0.18);
+}
+body.dash-holo .dash .fnav button:hover {
+    background: rgba(56, 214, 255, 0.25);
+}
+body.dash-holo .dash .fnav button[aria-current='page'] {
+    background: var(--gold);
+    color: #04122e;
+    box-shadow: 0 0 14px rgba(56, 214, 255, 0.5);
+}
+body.dash-holo .dash .fnav-tip {
+    background: rgba(6, 24, 62, 0.95);
+    border: 1px solid rgba(80, 160, 255, 0.35);
+}
+body.dash-kiosk .dash .fnav button {
+    width: 56px;
+    height: 56px;
+    font-size: 21px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .dash .fnav,
+    .dash .fnav button,
+    .dash .fnav-tip {
+        transition: none;
+    }
+    .dash .fnav button:hover {
+        transform: none;
+    }
 }
 .dash .tip {
     position: absolute;
@@ -279,6 +429,12 @@ body.dash-body {
     margin-bottom: 12px;
     background: var(--card2);
 }
+/* แผงที่มีส่วนแยกตามห้อง (3A/3B/4B) ยาวกว่าจุดอื่น: จอไม่สูงใช้รูปเตี้ยลง */
+@media (max-height: 1050px) {
+    .dash .photo.slim {
+        aspect-ratio: 5/2;
+    }
+}
 .dash .tiles {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
@@ -340,6 +496,14 @@ body.dash-body {
     gap: 8px;
     font-size: 13px;
 }
+.dash .hb.two {
+    grid-auto-flow: column;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 20px;
+}
+.dash .hb.two > div {
+    grid-template-columns: 18px minmax(0, 1fr) 20px;
+}
 .dash .hb i {
     display: block;
     height: 10px;
@@ -353,34 +517,23 @@ body.dash-body {
     border-radius: 5px;
     background: var(--gold);
     transition: width 0.5s ease;
+    animation: hb-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes hb-grow {
+    from {
+        width: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .dash .hb i em {
+        animation: none;
+        transition: none;
+    }
 }
 .dash .hb > div span:last-child {
     text-align: right;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-}
-.dash .rooms {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-}
-.dash .rooms div {
-    border-radius: 9px;
-    padding: 6px 8px;
-    font-size: 13px;
-    background: var(--card2);
-    border-left: 4px solid var(--ok);
-}
-.dash .rooms div small {
-    display: block;
-    color: var(--mute);
-    font-size: 12px;
-}
-.dash .rooms .use {
-    border-color: var(--bad);
-}
-.dash .rooms .soon {
-    border-color: var(--warn);
 }
 .dash .list {
     list-style: none;
@@ -402,22 +555,6 @@ body.dash-body {
     color: var(--mute);
     white-space: nowrap;
 }
-.dash .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    font-size: 12px;
-    color: var(--mute);
-    margin-top: 6px;
-}
-.dash .legend i {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-    margin-right: 5px;
-    vertical-align: -1px;
-}
 .dash .acts {
     display: flex;
     flex-wrap: wrap;
@@ -435,11 +572,67 @@ body.dash-body {
     align-items: center;
     gap: 8px;
 }
+.dash .acts button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
 .dash .acts button:first-child {
     background: var(--gold);
     border-color: var(--gold);
     color: #111;
     font-weight: 700;
+}
+/* แท็บในแผง (2C: นโยบายและแผน | บุคคล) */
+.dash .ptabs {
+    display: flex;
+    gap: 6px;
+    margin: 12px 0;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--card2);
+}
+.dash .ptabs button {
+    flex: 1;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--txt);
+    transition: background 0.2s, color 0.2s;
+}
+.dash .ptabs button[aria-pressed='true'] {
+    background: var(--gold);
+    color: #111;
+    font-weight: 700;
+}
+.dash .ptabs button:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+body.dash-kiosk .dash .ptabs button {
+    min-height: 56px;
+}
+.dash .nodata {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    padding: 28px 16px;
+    border-radius: 12px;
+    background: var(--card2);
+    text-align: center;
+    color: var(--mute);
+    font-size: 13px;
+}
+.dash .nodata b {
+    margin-top: 6px;
+    font-size: 16px;
+    color: var(--txt);
+}
+.dash .peak {
+    margin: 8px 0 0;
+    font-size: 13px;
 }
 .dash .src {
     margin: 12px 0 0;
@@ -484,42 +677,20 @@ body.dash-body {
     white-space: nowrap;
 }
 
-/* ---------- ส่วนรูปแบบ API ---------- */
-.dash .api {
-    padding: 0 max(2vw, 14px) 24px;
-}
-.dash .api details {
-    background: var(--card);
-    color: var(--txt);
-    border-radius: 16px;
-    padding: 14px 16px;
-}
-.dash .api summary {
-    cursor: pointer;
-    font-weight: 700;
-    min-height: 32px;
-}
-.dash .api p {
-    color: var(--mute);
-    font-size: 14px;
-    max-width: 70ch;
-    margin: 8px 0;
-}
-.dash .api pre {
-    background: #16150f;
-    color: #efeadf;
-    border-radius: 10px;
-    padding: 12px;
-    overflow-x: auto;
-    font-size: 12px;
-    line-height: 1.5;
-    max-height: 420px;
-    margin-top: 12px;
-}
-.dash .note {
+/* ลิงก์ตัวเล็กท้ายแผง (ไประบบอื่น) · kiosk ซ่อน: เปิดแท็บใหม่แล้วผู้ใช้กลับหน้าแดชบอร์ดไม่ได้ */
+.dash .go-link {
+    align-self: center;
+    padding: 8px 4px;
     font-size: 13px;
-    color: #6f6a62;
-    margin: 0 0 10px;
+    color: var(--mute);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.dash .go-link:hover {
+    color: var(--txt);
+}
+body.dash-kiosk .dash .go-link {
+    display: none;
 }
 
 /* ---------- Kiosk ---------- */
@@ -570,8 +741,15 @@ body.dash-kiosk .login-btn {
     .dash .seg button {
         padding: 0 11px;
     }
-    .dash .rooms {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* จอแคบ: แถบเลือกชั้นเรียงลงทางซ้าย → ย้ายเมนูลอยไปขวา ชื่อขึ้นทางซ้าย */
+    .dash .fnav {
+        left: auto;
+        right: 12px;
+    }
+    .dash .fnav-tip {
+        left: auto;
+        right: calc(100% + 14px);
+        transform: translate(6px, -50%);
     }
     .site-top .live span {
         display: none;
@@ -637,8 +815,7 @@ body.dash-holo .site-top .kbtn[aria-pressed='true'] {
 }
 body.dash-holo .dash .kpi,
 body.dash-holo .dash .panel,
-body.dash-holo .dash .seg,
-body.dash-holo .dash .api details {
+body.dash-holo .dash .seg {
     border: 1px solid rgba(110, 180, 255, 0.22);
     backdrop-filter: blur(5px);
     -webkit-backdrop-filter: blur(5px);
@@ -651,8 +828,7 @@ body.dash-holo .dash .stage {
 body.dash-holo .dash .ttl h1 {
     color: #e3f2ff;
 }
-body.dash-holo .dash .ttl p,
-body.dash-holo .dash .note {
+body.dash-holo .dash .ttl p {
     color: #86a9d8;
 }
 body.dash-holo .dash .num,
@@ -669,16 +845,12 @@ body.dash-holo .dash .kpi .up {
 }
 body.dash-holo .dash .tile,
 body.dash-holo .dash .list li,
-body.dash-holo .dash .rooms div,
 body.dash-holo .dash .go button {
     background: rgba(40, 100, 190, 0.16);
 }
 body.dash-holo .dash .panel,
 body.dash-holo .dash .kpi {
     text-shadow: 0 1px 2px rgba(0, 10, 40, 0.6);
-}
-body.dash-holo .dash .api pre {
-    background: rgba(2, 10, 30, 0.7);
 }
 body.dash-holo .dash .tip {
     background: rgba(6, 24, 62, 0.92);
@@ -696,8 +868,7 @@ body.dash-holo .dash .panel {
         0 0 26px rgba(56, 170, 255, 0.14),
         inset 0 1px 0 rgba(170, 230, 255, 0.1);
 }
-body.dash-holo .dash .seg,
-body.dash-holo .dash .api details {
+body.dash-holo .dash .seg {
     background: linear-gradient(160deg, rgba(150, 210, 255, 0.14), rgba(150, 210, 255, 0) 50%), rgba(9, 30, 74, 0.34);
     box-shadow: 0 0 20px rgba(56, 170, 255, 0.12);
 }
@@ -753,8 +924,7 @@ body.dash-holo .dash .panel {
         z-index: 0;
     }
     body.dash-holo .site-top,
-    body.dash-holo .dash .kpis,
-    body.dash-holo .dash .api {
+    body.dash-holo .dash .kpis {
         position: relative;
         z-index: 2;
     }
@@ -766,5 +936,10 @@ body.dash-holo .dash .panel {
     body.dash-holo .dash .ttl {
         left: max(2vw, 14px);
         bottom: 20px;
+    }
+    /* โมเดลเต็มจอ: วางเมนูกลางพื้นที่ใต้แถบ KPI */
+    body.dash-holo .dash .fnav {
+        left: max(2vw, 14px);
+        top: calc(50% + var(--kpiH, 130px) / 2);
     }
 }

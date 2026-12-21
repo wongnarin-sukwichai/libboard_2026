@@ -1,15 +1,17 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Head } from '@inertiajs/vue3';
+import AnimatedNumber from '@/Components/AnimatedNumber.vue';
 import Icon from '@/Components/Icon.vue';
 import { notify } from '@/Components/FlashToast.vue';
 import PinModal from '@/Components/PinModal.vue';
 import StatsPanel from '@/dashboard/StatsPanel.vue';
+import UsageModal from '@/dashboard/UsageModal.vue';
 import { createBuildingScene, FONT } from '@/dashboard/buildingScene';
 import { HS, KC, kpis } from '@/dashboard/hotspots';
 
 // หน้าแรกสาธารณะ: แดชบอร์ดโมเดลอาคาร 3D (ต้นแบบ ref/msu-library-dashboard)
-// ข้อมูลมาจาก App\Support\DashboardData (ตอนนี้จำลอง) ดึงซ้ำทุก pollSeconds วินาที
+// ข้อมูลมาจาก App\Support\DashboardData (LibRoom = จริง ที่เหลือจำลอง) ดึงซ้ำทุก pollSeconds วินาที
 // โหมด: การ์ดสีเข้ม / โฮโลแกรม (จำไว้ใน localStorage) · Kiosk (#kiosk ท้าย URL, ไม่มีการใช้งาน 90 วิ กลับหน้าแรก)
 const props = defineProps({
     dashboard: { type: Object, required: true },
@@ -19,7 +21,9 @@ const props = defineProps({
 const data = ref(props.dashboard);
 const view = ref('all');
 const sel = ref(null);
-const pinFor = ref(null); // จุดที่ต้องใส่ PIN ก่อน (HS[k].locked) — เปิด modal แป้นตัวเลขแทนแผงสถิติ
+const pin = ref(null); // { key, tab, title, sub, action } — จุดที่ต้องใส่ PIN ก่อน ถูกแล้วเปิดแผงที่แท็บนั้น
+const tab = ref(null); // แท็บในแผงของจุดที่มี HS.tabs (2C)
+const usageOpen = ref(false); // หน้าต่างสถิติระบบ LibRoom (ปุ่มในแผง 3A/3B/4B)
 const holo = ref(false);
 const dark = ref(false);
 const kiosk = ref(false);
@@ -30,10 +34,6 @@ const theme = computed(() => (holo.value ? 'holo' : dark.value ? 'dark' : 'light
 const kpiList = computed(() => kpis(data.value));
 const stageTitle = computed(() => (view.value === 'all' ? 'อาคารสำนักวิทยบริการ' : `อาคารสำนักวิทยบริการ · ชั้น ${view.value}`));
 const hint = computed(() => (kiosk.value ? 'แตะหมุดตัวเลขเพื่อดูข้อมูล · ไม่มีการใช้งาน 90 วินาทีจะกลับหน้าแรก' : 'แตะหมุดตัวเลขหรือพื้นที่ในอาคารเพื่อดูสถิติ'));
-const schema = computed(() => {
-    const { gate, circulation, booths, nap, complab, carrels, rooms, lab } = data.value;
-    return JSON.stringify({ gate, circulation, booths, nap, complab, carrels, rooms, lab }, null, 2);
-});
 const floors = [['all', 'ภาพรวม'], [2, 'ชั้น 2'], [3, 'ชั้น 3'], [4, 'ชั้น 4']];
 
 const glEl = ref(null);
@@ -50,10 +50,29 @@ function select(k) {
         scene?.setSelected(null);
         return;
     }
-    if (HS[k].locked) {
-        pinFor.value = k;
+    if (HS[k].locked) return openLocked(k);
+    show(k);
+}
+// จุดที่ล็อก: แผงเปิดอยู่แล้ว = แค่สลับแท็บ · ยังไม่เปิด = ถาม PIN ก่อน (ปิดแผงหรือไปจุดอื่นแล้วต้องใส่ PIN ใหม่)
+function openLocked(k, t = null) {
+    if (sel.value === k) {
+        if (t) tab.value = t;
         return;
     }
+    const want = HS[k].tabs?.find((x) => x.key === t);
+    pin.value = {
+        key: k,
+        tab: t ?? HS[k].tabs?.[0].key ?? null,
+        title: want ? `งาน${want.label}` : HS[k].title,
+        sub: `หมุด ${HS[k].n} · ใส่ PIN 4 หลัก`,
+        action: HS[k].locked,
+    };
+}
+function onPin() {
+    tab.value = pin.value.tab;
+    show(pin.value.key);
+}
+function show(k) {
     sel.value = k;
     const f = HS[k].floor;
     if (view.value !== f) {
@@ -71,9 +90,20 @@ function setFloor(v) {
     scene?.setView(v);
 }
 function reset() {
+    pin.value = null;
+    usageOpen.value = false;
     select(null);
     setFloor('all');
 }
+
+/* ---------- เมนูลอยซ้าย (ผู้ใช้ขอ 2026-12-18 แบบ mskresilience) ----------
+ * หน้าแรก = รีเซ็ตกลับภาพรวม · งานนโยบายและแผน / งานบุคคล = แผง 2C ที่แท็บนั้น (PIN เดียวกัน) */
+const navItems = [
+    { key: 'home', icon: 'home', label: 'หน้าแรก', go: reset },
+    { key: 'plan', icon: 'plan', label: 'งานนโยบายและแผน', go: () => openLocked('secretary', 'plan') },
+    { key: 'personnel', icon: 'personnel', label: 'งานบุคคล', go: () => openLocked('secretary', 'personnel') },
+];
+const navActive = computed(() => pin.value?.tab ?? (sel.value === 'secretary' ? tab.value : null) ?? (view.value === 'all' && !sel.value ? 'home' : null));
 
 /* ---------- โหมดแสดงผล ---------- */
 const save = (key, on) => {
@@ -109,6 +139,8 @@ function toggleSpin() {
 }
 
 /* ---------- Kiosk ---------- */
+// เปิด modal แล้วโมเดลหยุดหมุน ปิดแล้วหมุนต่อเอง (ผู้ใช้ขอ 2026-12-21)
+watch(() => usageOpen.value || !!pin.value, (open) => scene?.holdRotate(open));
 let idleTimer = null;
 function idle() {
     clearTimeout(idleTimer);
@@ -150,22 +182,13 @@ async function refresh() {
         const res = await fetch('/data/dashboard', { headers: { Accept: 'application/json' }, cache: 'no-store' });
         if (!res.ok) return;
         data.value = await res.json();
-        scene?.applyRooms(data.value.rooms.list);
     } catch {
         /* เครือข่ายสะดุด: รอบหน้าค่อยลองใหม่ */
     }
 }
 
-/* ---------- ปุ่มในแผง / คัดลอก JSON ---------- */
+/* ---------- ปุ่มในแผง ---------- */
 const onAction = (a) => notify('info', `“${a}” จะทำงานได้เมื่อเชื่อม API จริง`);
-async function copySchema() {
-    try {
-        await navigator.clipboard.writeText(schema.value); // ใช้ได้เฉพาะ HTTPS หรือ localhost
-        notify('success', 'คัดลอก JSON แล้ว');
-    } catch {
-        notify('error', 'คัดลอกไม่ได้ในหน้านี้ ให้เลือกข้อความแล้วคัดลอกเอง');
-    }
-}
 
 let headerRO = null;
 onMounted(async () => {
@@ -176,6 +199,8 @@ onMounted(async () => {
     setKiosk(window.location.hash === '#kiosk');
     window.addEventListener('hashchange', onHash);
     ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, idle, { passive: true }));
+
+    refresh(); // ดึงทันทีครั้งแรก (server จะไปดึง LibRoom ใหม่ถ้าข้อมูลเก่าเกิน 10 นาที)
 
     headerRO = new ResizeObserver(measure);
     const hdr = document.querySelector('.site-top');
@@ -193,7 +218,6 @@ onMounted(async () => {
         onPick: select,
         getKpiHeight: () => kpisEl.value?.offsetHeight ?? 130,
     });
-    scene.applyRooms(data.value.rooms.list);
     if (holo.value) scene.setHolo(true);
     spin.value = true;
     scene.setAutoRotate(true);
@@ -216,7 +240,9 @@ onBeforeUnmount(() => {
 
 <template>
     <Head title="หน้าแรก" />
-    <PinModal v-if="pinFor" :title="HS[pinFor].title" :sub="`หมุด ${HS[pinFor].n} · ใส่ PIN 4 หลัก`" :action="HS[pinFor].locked" @close="pinFor = null" />
+    <PinModal v-if="pin" :title="pin.title" :sub="pin.sub" :action="pin.action" @success="onPin" @close="pin = null" />
+
+    <UsageModal :holo="holo" v-if="usageOpen && data.usage" :usage="data.usage" @close="usageOpen = false" />
 
     <!-- ปุ่มบนแถบหัว (ใน PublicLayout) -->
     <Teleport defer to="#header-tools">
@@ -228,7 +254,7 @@ onBeforeUnmount(() => {
         <section ref="kpisEl" class="kpis">
             <button v-for="(k, i) in kpiList" :key="i" type="button" class="kpi" :style="{ '--c': KC[k[0]] }" @click="select(k[0])">
                 <span><i class="kd" />{{ k[1] }}</span>
-                <b>{{ k[2] }}</b>
+                <b><AnimatedNumber :value="k[2]" /></b>
                 <em v-html="k[3]" />
             </button>
         </section>
@@ -249,6 +275,19 @@ onBeforeUnmount(() => {
                         <button type="button" aria-pressed="false" @click="reset"><Icon name="reset" /> รีเซ็ต</button>
                     </div>
                 </div>
+                <nav class="fnav" aria-label="เมนูหลัก">
+                    <button
+                        v-for="m in navItems"
+                        :key="m.key"
+                        type="button"
+                        :aria-label="m.label"
+                        :aria-current="navActive === m.key ? 'page' : undefined"
+                        @click="m.go"
+                    >
+                        <Icon :name="m.icon" />
+                        <span class="fnav-tip">{{ m.label }}</span>
+                    </button>
+                </nav>
                 <div class="ttl">
                     <Transition name="fade" mode="out-in">
                         <h1 :key="stageTitle">{{ stageTitle }}</h1>
@@ -260,27 +299,9 @@ onBeforeUnmount(() => {
 
             <aside ref="panelEl" class="panel" aria-live="polite" :style="{ '--c': sel ? KC[sel] : '#38d6ff' }">
                 <Transition name="fade" mode="out-in">
-                    <StatsPanel :key="sel ?? 'overview'" :sel="sel" :data="data" :theme="theme" @select="select" @action="onAction" />
+                    <StatsPanel :key="sel ?? 'overview'" :sel="sel" :data="data" :theme="theme" :tab="tab" @tab="tab = $event" @select="select" @action="onAction" @usage="usageOpen = true" />
                 </Transition>
             </aside>
         </main>
-
-        <section class="api">
-            <p class="note">
-                <template v-if="data.mock">ตัวเลขทั้งหมดเป็นข้อมูลจำลอง ระหว่างรอเชื่อม API จริง · </template>
-                อัปเดตทุก {{ pollSeconds }} วินาที · สัดส่วนอาคารประมาณจากภาพโดรนและผังพื้น
-            </p>
-            <details>
-                <summary>รูปแบบข้อมูลที่ API ควรส่งมา (สำหรับฝ่าย IT)</summary>
-                <p>
-                    แดชบอร์ดอ่านค่าจากออบเจกต์เดียว (<code>GET /data/dashboard</code>) เมื่อมี API จริง ให้แต่ละระบบส่ง JSON ตามโครงนี้
-                    แล้วแทนที่ข้อมูลจำลองใน <code>App\Support\DashboardData</code> ได้ทันที (ค่ารายชั่วโมงคือช่วง 08:00–20:00 รวม 13 ช่อง)
-                </p>
-                <div class="acts">
-                    <button type="button" @click="copySchema"><Icon name="copy" /> คัดลอก JSON</button>
-                </div>
-                <pre><code>{{ schema }}</code></pre>
-            </details>
-        </section>
     </div>
 </template>

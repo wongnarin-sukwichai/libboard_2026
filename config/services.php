@@ -28,6 +28,13 @@ return [
     // รหัสผ่านสำรองใน modal login (บนเครื่องพัฒนาเปิดเสมอ)
     'password_login' => (bool) env('LOGIN_PASSWORD', true),
 
+    // สถิติจากระบบจองห้อง LibRoom (App\Support\LibRoomStats) · url = ที่อยู่หน้าเว็บ LibRoom ไม่รวม /api · token = LIBROOM_STATS_API_TOKEN ของ LibRoom
+    'libroom' => [
+        'url' => env('LIBROOM_URL'),
+        'token' => env('LIBROOM_STATS_TOKEN'),
+        'refresh_minutes' => (int) env('LIBROOM_REFRESH_MINUTES', 10),
+    ],
+
     // PIN ของหมุด 2C สำนักงานเลขานุการ บนหน้าแรก (ตัวเลข 4 หลัก · เว้นว่าง = ปิดการเข้า)
     'secretary_pin' => (string) env('SECRETARY_PIN', ''),
 
