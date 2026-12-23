@@ -17,6 +17,8 @@ return [
         'admin_only' => true,
         'items' => [
             ['label' => 'ผู้ใช้งาน', 'href' => '/admin/users', 'icon' => 'users'],
+            ['label' => 'ตั้งค่า PIN', 'href' => '/admin/pins', 'icon' => 'key'],
+            ['label' => 'เชื่อมต่อระบบ', 'href' => '/admin/connections', 'icon' => 'plug'],
         ],
     ],
 ];

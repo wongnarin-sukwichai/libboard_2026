@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Support\Pins;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -22,5 +23,8 @@ class DatabaseSeeder extends Seeder
                 'is_active' => true,
             ],
         );
+
+        // PIN หน้าแรก / สำนักงานเลขานุการ เริ่มต้น 1234 (ตั้งเฉพาะที่ยังไม่มี ไม่ทับที่ admin ตั้งไว้) — เปลี่ยนในหลังบ้าน "ตั้งค่า PIN" ก่อนใช้จริง
+        Pins::seedDefaults();
     }
 }

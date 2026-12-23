@@ -12,7 +12,7 @@ class DashboardTest extends TestCase
 
     public function test_home_renders_dashboard_with_data(): void
     {
-        $this->get('/')
+        $this->unlockHome()->get('/')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Home', false)
@@ -24,17 +24,17 @@ class DashboardTest extends TestCase
 
     public function test_login_url_opens_modal_on_home(): void
     {
-        $this->get('/login')
+        $this->unlockHome()->get('/login')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Home', false)->where('openLogin', true));
     }
 
     public function test_data_endpoint_returns_json(): void
     {
-        $this->getJson('/data/dashboard')
+        $this->unlockHome()->getJson('/data/dashboard')
             ->assertOk()
             ->assertJsonMissingPath('gate.by_floor')
             ->assertJsonMissingPath('isan')
-            ->assertJsonStructure(['gate' => ['in_today', 'in_month', 'hourly'], 'circulation', 'carrels' => ['seats', 'hourly_in_use'], 'complab' => ['pcs', 'hourly_in_use'], 'booths', 'nap', 'rooms', 'usage', 'lab']);
+            ->assertJsonStructure(['gate' => ['in_today', 'in_month', 'hourly'], 'circulation', 'carrels' => ['seats', 'hourly_in_use'], 'booths', 'nap', 'rooms', 'usage', 'lab']);
     }
 }

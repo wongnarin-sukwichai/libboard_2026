@@ -2,19 +2,14 @@
 
 namespace App\Support;
 
-use App\Models\SourceSnapshot;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 /**
  * สถิติจากระบบจองห้อง LibRoom (GET /api/stats/usage/summary ใน libroom_2026)
  *
  * ไม่ใช้ cron (ผู้ใช้ตกลง 2026-12-21): refreshIfStale() ถูกเรียกตอนหน้าแรกดึง GET /data/dashboard
- * ดึงใหม่เมื่อข้อมูลเก่าเกิน refresh_minutes · คนดูพร้อมกันหลายคนมีคนเดียวที่ดึง คนอื่นได้ค่าเดิมทันที
- * ดึงไม่ได้ → คงค่าล่าสุดในตาราง source_snapshots แล้วเว้น 1 นาทีก่อนลองใหม่
+ * การดึง/เก็บ/ลองใหม่/URL+token อยู่ใน App\Support\Sources (ตั้งในหลังบ้าน "เชื่อมต่อระบบ")
+ * ดูย้อนหลัง (หน้าต่างสถิติ): history('Y-m') เรียก ?month= (เพิ่มใน LibRoom 2026-12-23)
  */
 class LibRoomStats
 {
@@ -33,34 +28,51 @@ class LibRoomStats
         'กรกฎาคม' => 'ก.ค.', 'สิงหาคม' => 'ส.ค.', 'กันยายน' => 'ก.ย.', 'ตุลาคม' => 'ต.ค.', 'พฤศจิกายน' => 'พ.ย.', 'ธันวาคม' => 'ธ.ค.',
     ];
 
+    /** ดึงใหม่เมื่อข้อมูลเก่าเกินกำหนด (เรียกตอนหน้าแรกดึง GET /data/dashboard) */
     public static function refreshIfStale(): void
     {
-        $url = config('services.libroom.url');
-        $token = config('services.libroom.token');
-        if (! $url || ! $token) {
-            return;
+        Sources::refresh(self::SOURCE);
+    }
+
+    /**
+     * GET {url}/api/stats/usage/summary[?month=Y-m] · $month = ดูย้อนหลัง (LibRoom ต้องอัปเดตไฟล์ 2026-12-23 ก่อน)
+     *
+     * @throws SourceError
+     */
+    public static function fetch(?string $month = null, ?string $url = null, ?string $token = null): array
+    {
+        $payload = Sources::get(self::SOURCE, '/api/stats/usage/summary', $month ? ['month' => $month] : [], $url, $token);
+        if (! self::valid($payload)) {
+            throw new SourceError('ข้อมูลที่ได้ไม่ตรงรูปแบบที่ตกลงไว้');
         }
-        $fetchedAt = SourceSnapshot::where('source', self::SOURCE)->value('fetched_at');
-        if ($fetchedAt && $fetchedAt->gt(now()->subMinutes(config('services.libroom.refresh_minutes')))) {
-            return;
-        }
-        // กันดึงซ้อน + เว้นช่วงหลังดึงพลาด (ดึงสำเร็จแล้ว fetched_at จะกันเอง)
-        if (! Cache::add('libroom:fetching', 1, 60)) {
-            return;
+        if ($month && $payload['month'] !== $month) {
+            throw new SourceError('LibRoom ยังไม่รองรับการดูย้อนหลัง (ต้องอัปโหลดไฟล์ของ LibRoom ขึ้น host)');
         }
 
-        try {
-            $payload = Http::withToken($token)->acceptJson()->connectTimeout(3)->timeout(8)
-                ->get(rtrim($url, '/').'/api/stats/usage/summary')->throw()->json();
-            if (! self::valid($payload)) {
-                throw new \UnexpectedValueException('โครงข้อมูลไม่ตรงกับที่ตกลงไว้');
-            }
-            SourceSnapshot::updateOrCreate(['source' => self::SOURCE], ['payload' => $payload, 'fetched_at' => now()]);
-            Cache::forget('libroom:failed');
-        } catch (Throwable $e) {
-            Cache::put('libroom:failed', 1, now()->addDay());
-            Log::warning('ดึงสถิติ LibRoom ไม่สำเร็จ: '.$e->getMessage());
+        return $payload;
+    }
+
+    /** หน้าต่างสถิติ LibRoom ของเดือน/ปีที่ผ่านมา (ส่ง Y-m · ปีก่อน = ธันวาคมของปีนั้น) · null = ดึงไม่ได้ */
+    public static function history(string $month): ?array
+    {
+        $data = Sources::history(self::SOURCE, $month, fn () => self::fetch($month));
+        if (! $data) {
+            return null;
         }
+
+        return self::usage($data, self::zonesOf($data), self::currentIndex($data), now(), false);
+    }
+
+    private static function currentIndex(array $data): int
+    {
+        return (int) array_search($data['month'], array_column($data['months'], 'key'), true);
+    }
+
+    private static function zonesOf(array $data)
+    {
+        return collect($data['locations'])
+            ->flatMap(fn ($l) => array_map(fn ($z) => $z + ['loc' => $l['id']], $l['zones']))
+            ->keyBy('id');
     }
 
     /**
@@ -70,15 +82,13 @@ class LibRoomStats
      */
     public static function dashboard(): ?array
     {
-        $snapshot = SourceSnapshot::where('source', self::SOURCE)->first();
+        $snapshot = Sources::snapshot(self::SOURCE);
         if (! $snapshot || ! self::valid($snapshot->payload)) {
             return null;
         }
         $data = $snapshot->payload;
-        $current = (int) array_search($data['month'], array_column($data['months'], 'key'), true);
-        $zones = collect($data['locations'])
-            ->flatMap(fn ($l) => array_map(fn ($z) => $z + ['loc' => $l['id']], $l['zones']))
-            ->keyBy('id');
+        $current = self::currentIndex($data);
+        $zones = self::zonesOf($data);
 
         $learning = array_map(fn ($id) => $zones[$id]['monthly'][$current] ?? 0, self::LEARNING);
 
@@ -111,7 +121,7 @@ class LibRoomStats
     }
 
     /** modal "สถิติระบบ LibRoom" (resources/js/dashboard/UsageModal.vue) */
-    private static function usage(array $data, $zones, int $current, $fetchedAt): array
+    private static function usage(array $data, $zones, int $current, $fetchedAt, bool $live = true): array
     {
         $months = array_column($data['months'], 'label');
         $names = array_map(fn ($label) => explode(' ', $label)[0], $months); // ตัดปีออก
@@ -121,6 +131,7 @@ class LibRoomStats
 
         return [
             'unit' => $data['unit'],
+            'month' => $data['month'], // Y-m ของข้อมูลชุดนี้ (ตัวเลือกเดือน/ปีในหน้าต่างอิงจากค่านี้)
             'months' => array_map(fn ($n) => self::SHORT_MONTHS[$n] ?? $n, $names),
             'current' => $current,
             'monthText' => $months[$current],
@@ -132,7 +143,7 @@ class LibRoomStats
             ], $data['locations']),
             'zones' => $zones->map(fn ($z) => ['id' => $z['id'], 'loc' => $z['loc'], 'title' => $z['title'], 'monthly' => $z['monthly']])->values()->all(),
             'fetchedAt' => CarbonImmutable::parse($fetchedAt)->toIso8601String(),
-            'stale' => (bool) Cache::get('libroom:failed'), // ดึงรอบล่าสุดไม่สำเร็จ = กำลังแสดงค่าเก่า
+            'stale' => $live && Sources::lastError(self::SOURCE) !== null, // ดึงรอบล่าสุดไม่สำเร็จ = กำลังแสดงค่าเก่า
         ];
     }
 

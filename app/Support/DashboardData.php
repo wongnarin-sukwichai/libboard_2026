@@ -5,7 +5,7 @@ namespace App\Support;
 /**
  * ข้อมูลของหน้าแดชบอร์ด (โครง JSON เดียวกับ DATA ในต้นแบบ ref/msu-library-dashboard)
  *
- * ข้อมูลจริง: แผง 3A/3B/4B + modal สถิติ มาจาก LibRoomStats (LibRoom) · ที่เหลือยังเป็น **ข้อมูลจำลอง** — เมื่อมี API จริงของแต่ละระบบ ให้แทนที่เมธอดย่อย (gate, circulation, ...)
+ * ข้อมูลจริง: แผง 3A/3B/4B + modal สถิติ มาจาก LibRoomStats (LibRoom) · 3C + หน้าต่างสถิติคอมพิวเตอร์ มาจาก ComLibStats · ที่เหลือยังเป็น **ข้อมูลจำลอง** — เมื่อมี API จริงของแต่ละระบบ ให้แทนที่เมธอดย่อย (gate, circulation, ...)
  * ด้วยการเรียก API/ฐานข้อมูลจริง โดยคืนโครงเดิม หน้าเว็บไม่ต้องแก้
  * ค่ารายชั่วโมงคือช่วง 08:00–20:00 รวม 13 ช่อง
  */
@@ -17,13 +17,13 @@ class DashboardData
         $libroom = LibRoomStats::dashboard(); // ข้อมูลจริง · null = ยังดึงไม่ได้
 
         return [
-            'mock' => true, // ยกเว้น booths, nap, rooms, usage
+            'mock' => true, // ยกเว้น booths, nap, rooms, usage (LibRoom) และ complab (ComLib)
             'updated_at' => now()->toIso8601String(),
             'gate' => self::gate(),
             'circulation' => self::circulation(),
             'booths' => $libroom['booths'] ?? null,
             'nap' => $libroom['nap'] ?? null,
-            'complab' => self::complab(),
+            'complab' => ComLibStats::dashboard(), // ข้อมูลจริง (ระบบคอมพิวเตอร์ ComLib) · null = ยังดึงไม่ได้
             'carrels' => self::carrels(),
             'rooms' => $libroom['rooms'] ?? null,
             'usage' => $libroom['usage'] ?? null,
@@ -55,19 +55,6 @@ class DashboardData
             'queue_now' => 3,
             'hourly' => [6, 22, 30, 28, 35, 41, 38, 44, 36, 29, 22, 15, 5],
             'top' => ['การเขียนโปรแกรม Python', 'ประวัติศาสตร์อีสาน', 'สถิติเพื่อการวิจัย'],
-        ];
-    }
-
-    /** ห้องคอมพิวเตอร์ ชั้น 3 (จุด 3C) · ต่อไป: GET /api/complab/summary?date=today */
-    public static function complab(): array
-    {
-        return [
-            'pcs' => 12,
-            'in_use' => self::jitter(8, 2, 0, 12),
-            'users_today' => 74,
-            'avg_minutes' => 48,
-            'hourly_in_use' => [2, 5, 8, 10, 7, 8, 10, 11, 10, 8, 5, 3, 1],
-            'by_use' => [['สืบค้น/ทำรายงาน', 34], ['พิมพ์งาน', 22], ['ฐานข้อมูลออนไลน์', 18]],
         ];
     }
 

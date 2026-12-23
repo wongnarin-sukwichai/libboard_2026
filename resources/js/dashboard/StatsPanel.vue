@@ -5,6 +5,7 @@ import FadeSwap from '@/Components/FadeSwap.vue';
 import Icon from '@/Components/Icon.vue';
 import HBars from '@/dashboard/HBars.vue';
 import HourlyChart from '@/dashboard/HourlyChart.vue';
+import PersonnelPanel from '@/dashboard/PersonnelPanel.vue';
 import { HOURS, HS, monthRange } from '@/dashboard/hotspots';
 import { url } from '@/utils/url';
 
@@ -14,22 +15,23 @@ const props = defineProps({
     data: { type: Object, required: true },
     theme: { type: String, default: 'light' },
     tab: { type: String, default: null }, // แท็บที่เลือก (เฉพาะจุดที่มี HS.tabs เช่น 2C)
+    personnel: { type: Object, default: null }, // แท็บ "บุคคล" ของ 2C: { loaded, stats, error } จาก usePersonnel (หลัง PIN เท่านั้น)
 });
-const emit = defineEmits(['select', 'tab', 'action', 'usage']);
+const emit = defineEmits(['select', 'tab', 'action', 'usage', 'computers', 'personnel']);
 
 const h = computed(() => (props.sel ? HS[props.sel] : null));
-// กราฟ 'peak' (3A/3B/4B): บอกช่วงที่คนใช้มากที่สุดใต้กราฟ
+// กราฟ 'peak' (3A/3B/4B/3C): บอกช่วงที่คนใช้มากที่สุดใต้กราฟ · หน่วยตาม chart[2] (คน / ครั้ง)
 const peak = computed(() => {
     if (h.value?.chart?.[3] !== 'peak' || noData.value) return null;
     const arr = h.value.chart[1](props.data), v = Math.max(...arr), i = arr.indexOf(v);
-    return v > 0 ? { v, range: `${HOURS[i]}:00–${+HOURS[i] + 1}:00 น.` } : { v: 0 };
+    return v > 0 ? { v, unit: h.value.chart[2].trim(), range: `${HOURS[i]}:00–${+HOURS[i] + 1}:00 น.` } : { v: 0 };
 });
-// แสดงข้อความแทนตัวเลข: จุดที่ยังไม่มีระบบเก็บสถิติ (HS.empty) หรือดึงข้อมูลจาก LibRoom ไม่ได้
+// แสดงข้อความแทนตัวเลข: จุดที่ยังไม่มีระบบเก็บสถิติ (HS.empty) หรือดึงข้อมูลจากระบบต้นทาง (LibRoom / คอมพิวเตอร์) ไม่ได้
 const tabNow = computed(() => h.value?.tabs?.find((t) => t.key === props.tab) ?? h.value?.tabs?.[0] ?? null);
 const noData = computed(() => {
     if (tabNow.value?.empty) return [`ยังไม่มีข้อมูลงาน${tabNow.value.label}`, 'จะแสดงที่นี่เมื่อเริ่มนำข้อมูลเข้าระบบ'];
     if (h.value?.empty) return ['ยังไม่มีข้อมูลสถิติ', 'จะแสดงที่นี่เมื่อเริ่มเก็บข้อมูลของจุดนี้'];
-    if (h.value?.top && !props.data[props.sel]) return ['ยังไม่มีข้อมูลจากระบบ LibRoom', 'จะแสดงเมื่อเชื่อมต่อได้'];
+    if (h.value?.top && !props.data[props.sel]) return [`ยังไม่มีข้อมูลจาก${h.value.source ?? 'ระบบ LibRoom'}`, 'จะแสดงเมื่อเชื่อมต่อได้'];
     return null;
 });
 const top = computed(() => (!noData.value && h.value?.top?.(props.data)) || null); // ส่วนก่อนกราฟ (แยกตามห้อง ของ 3A/3B/4B)
@@ -44,7 +46,7 @@ const top = computed(() => (!noData.value && h.value?.top?.(props.data)) || null
                 <p>สำนักวิทยบริการ · อัปเดตอัตโนมัติ</p>
             </div>
         </div>
-        <img class="photo" :src="url('/img/dashboard/building.jpg')" alt="ภาพมุมสูงอาคารสำนักวิทยบริการ">
+        <img class="photo" :src="url('/img/dashboard/building-front.jpg')" alt="ด้านหน้าอาคารสำนักวิทยบริการ">
         <div class="tiles">
             <div class="tile">
                 <span>ผู้เข้าใช้วันนี้</span>
@@ -74,7 +76,7 @@ const top = computed(() => (!noData.value && h.value?.top?.(props.data)) || null
             <span class="num">{{ h.n }}</span>
             <div>
                 <h2>{{ h.title }}</h2>
-                <p>{{ h.sub }}</p>
+                <p>{{ h.subOf?.(data) ?? h.sub }}</p>
             </div>
             <button type="button" class="x" aria-label="ปิด" @click="emit('select', null)"><Icon name="x" :size="18" /></button>
         </div>
@@ -82,7 +84,8 @@ const top = computed(() => (!noData.value && h.value?.top?.(props.data)) || null
         <div v-if="h.tabs" class="ptabs" role="group" aria-label="เลือกงาน">
             <button v-for="t in h.tabs" :key="t.key" type="button" :aria-pressed="t.key === tabNow.key" @click="emit('tab', t.key)">{{ t.label }}</button>
         </div>
-        <FadeSwap v-if="noData">
+        <PersonnelPanel v-if="tabNow?.key === 'personnel' && personnel" :state="personnel" @open="emit('personnel')" />
+        <FadeSwap v-else-if="noData">
             <div :key="noData[0]" class="nodata"><Icon name="chart" :size="26" /><b>{{ noData[0] }}</b><span>{{ noData[1] }}</span></div>
         </FadeSwap>
         <template v-else>
@@ -99,7 +102,7 @@ const top = computed(() => (!noData.value && h.value?.top?.(props.data)) || null
         </template>
         <h3>{{ h.chart[0] }}</h3>
         <HourlyChart :values="h.chart[1](data)" :unit="h.chart[2]" :theme="theme" :peak="h.chart[3] === 'peak'" />
-        <p v-if="peak" class="peak"><template v-if="peak.v">คนใช้มากที่สุดช่วง <b>{{ peak.range }}</b> · <AnimatedNumber :value="peak.v" /> คน</template><template v-else>เดือนนี้ยังไม่มีผู้ใช้</template></p>
+        <p v-if="peak" class="peak"><template v-if="peak.v">คนใช้มากที่สุดช่วง <b>{{ peak.range }}</b> · <AnimatedNumber :value="peak.v" /> {{ peak.unit }}</template><template v-else>เดือนนี้ยังไม่มีผู้ใช้</template></p>
 
         <template v-for="(blk, bi) in h.extra(data)" :key="bi">
             <h3>{{ blk.title }}</h3>
@@ -114,7 +117,7 @@ const top = computed(() => (!noData.value && h.value?.top?.(props.data)) || null
         <div v-if="h.acts" class="acts">
             <template v-for="a in h.acts" :key="a.label ?? a">
                 <a v-if="a.href" class="go-link" :href="a.href" target="_blank" rel="noopener">{{ a.label }} ↗</a>
-                <button v-else-if="a.open" type="button" :disabled="!data.usage" @click="emit(a.open)"><Icon :name="a.icon" /> {{ a.label }}</button>
+                <button v-else-if="a.open" type="button" :disabled="!data[a.need ?? 'usage']" @click="emit(a.open)"><Icon :name="a.icon" /> {{ a.label }}</button>
                 <button v-else type="button" @click="emit('action', a)">{{ a }}</button>
             </template>
         </div>

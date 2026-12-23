@@ -2,40 +2,51 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\LibWorkStats;
+use App\Support\Pins;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Validation\ValidationException;
 
 /**
- * หมุด 2C สำนักงานเลขานุการ (หน้าแรก): ตรวจ PIN 4 หลักกับ SECRETARY_PIN ใน .env
- * ผิดได้ 5 ครั้ง/นาที ต่อ IP · ถูกแล้วหน้าเว็บเปิดแผง 2C (แท็บนโยบายและแผน / บุคคล)
- * ยังไม่มีข้อมูลจริง — เมื่อมี ต้องส่งข้อมูลหลังตรวจ PIN ที่นี่เท่านั้น ห้ามใส่ใน /data/dashboard (สาธารณะ)
+ * หมุด 2C สำนักงานเลขานุการ (หน้าแรก): ตรวจ PIN "สำนักงานเลขานุการ" ที่ตั้งในหลังบ้าน (App\Support\Pins)
+ * ผิดได้ 5 ครั้ง/นาที ต่อ IP · ถูกแล้วได้คุกกี้ session (จำจนปิดเบราว์เซอร์) หน้าเว็บเปิดแผง 2C (แท็บนโยบายและแผน / บุคคล)
+ * ข้อมูลในแผงส่งผ่าน personnel() หลังตรวจคุกกี้นี้เท่านั้น ห้ามใส่ใน /data/dashboard
  */
 class SecretaryPinController extends Controller
 {
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate(
-            ['pin' => ['required', 'digits:4']],
-            ['pin.required' => 'กรุณาใส่ PIN', 'pin.digits' => 'PIN ต้องเป็นตัวเลข 4 หลัก'],
-        );
-
-        $key = 'secretary-pin:'.$request->ip();
-        if (RateLimiter::tooManyAttempts($key, 5)) {
-            $sec = RateLimiter::availableIn($key);
-            throw ValidationException::withMessages(['pin' => "ใส่ PIN ผิดหลายครั้ง กรุณารอ {$sec} วินาที"]);
-        }
-
-        $pin = (string) config('services.secretary_pin');
-        if ($pin === '' || ! hash_equals($pin, $data['pin'])) {
-            RateLimiter::hit($key, 60);
-            throw ValidationException::withMessages(['pin' => 'PIN ไม่ถูกต้อง']);
-        }
-
-        RateLimiter::clear($key);
+        Pins::verify($request, 'secretary');
 
         // ใช้ร่วมกัน: หมุด 2C / เมนูงานนโยบายและแผน / เมนูงานบุคคล (หน้าแรก)
-        return back()->with('success', 'PIN ถูกต้อง');
+        return back()->with('success', 'PIN ถูกต้อง')->withCookie(cookie(Pins::SECRETARY_COOKIE, Pins::secretaryPass(), 0));
+    }
+
+    /** ล็อกกลับ (โหมด kiosk: ไม่มีการใช้งาน 90 วิ ไม่ให้คนถัดไปเห็นข้อมูลต่อ) */
+    public function lock(): JsonResponse
+    {
+        return response()->json(['ok' => true])->withoutCookie(Pins::SECRETARY_COOKIE);
+    }
+
+    /**
+     * แท็บ "บุคคล": สถิติงานบุคคลจาก LibWork · GET /secretary/personnel?fy=2569 (ไม่ส่ง = ปีงบนี้)
+     * stats null = ยังไม่ได้ตั้งค่า/ยังไม่เคยดึงได้ · ปีงบก่อนดึงไม่ได้ = 503
+     */
+    public function personnel(Request $request): JsonResponse
+    {
+        abort_unless(Pins::secretaryUnlocked($request), 401, 'กรุณาใส่ PIN สำนักงานเลขานุการ');
+
+        $now = LibWorkStats::currentFy();
+        $fy = $request->integer('fy', $now);
+        abort_unless($fy <= $now && $fy > $now - LibWorkStats::YEARS, 422, 'ปีงบที่เลือกดูไม่ได้');
+
+        if ($fy === $now) {
+            return response()->json(['stats' => LibWorkStats::current()]);
+        }
+        $stats = LibWorkStats::history($fy);
+        abort_if($stats === null, 503, 'ดึงข้อมูลจาก LibWork ไม่สำเร็จ');
+
+        return response()->json(['stats' => $stats]);
     }
 }

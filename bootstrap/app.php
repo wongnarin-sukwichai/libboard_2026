@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureHomeUnlocked;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SignOutInactive;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => EnsureRole::class,
+            'home.unlocked' => EnsureHomeUnlocked::class,
         ]);
 
         $middleware->redirectGuestsTo('/login');

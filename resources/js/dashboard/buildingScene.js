@@ -426,16 +426,19 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
         instances(g, new THREE.BoxGeometry(0.85, 0.06, 0.85), M.wood, tb);
         instances(g, new THREE.CylinderGeometry(0.05, 0.05, 0.42, 6), M.steel, tb.map((t) => [t[0], t[1] - 0.21, t[2]]));
         instances(g, new THREE.BoxGeometry(0.34, 0.4, 0.34), std(0xd99a5b), ch);
+        // โถงกลาง = หมุด 2E (ผู้ใช้เพิ่ม 2026-12-23): กระบะต้นไม้ ต้นไม้ และป้ายพื้น กดได้ · ตำแหน่งเดิมไม่เปลี่ยน
+        const hall = new THREE.Group(); g.add(hall);
         [[0.34, 0.29], [0.4, 0.27]].forEach(([u, v]) => {
-            const p = P(u, v); box(g, p[0], p[1], y, 2.2, 0.4, 0.6, M.wood, DIAG);
-            const l = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 0).scale(2.2, 0.6, 0.8), M.shrub); l.position.set(p[0], y + 0.55, p[1]); l.rotation.y = DIAG; g.add(l);
+            const p = P(u, v); box(hall, p[0], p[1], y, 2.2, 0.4, 0.6, M.wood, DIAG);
+            const l = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 0).scale(2.2, 0.6, 0.8), M.shrub); l.position.set(p[0], y + 0.55, p[1]); l.rotation.y = DIAG; hall.add(l);
         });
         [[0.31, 0.37], [0.5, 0.27]].forEach(([u, v]) => { // เอาต้นที่ (0.3, 0.5) ออก — ทับกล่องห้องประชุม (ผู้ใช้สั่ง) // ต้นไม้ต้องอยู่ใต้ช่องโถง (ATR) ไม่งั้นทะลุพื้นชั้น 3
-            const p = P(u, v); const t = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.55, 14), M.pot); t.position.set(p[0], y + 0.27, p[1]); t.castShadow = true; g.add(t);
-            const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.2, 6), M.trunk); tr.position.set(p[0], y + 1, p[1]); g.add(tr);
-            const l = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 0), M.leaf); l.position.set(p[0], y + 1.8, p[1]); l.castShadow = true; g.add(l);
+            const p = P(u, v); const t = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.55, 14), M.pot); t.position.set(p[0], y + 0.27, p[1]); t.castShadow = true; hall.add(t);
+            const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.2, 6), M.trunk); tr.position.set(p[0], y + 1, p[1]); hall.add(tr);
+            const l = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 0), M.leaf); l.position.set(p[0], y + 1.8, p[1]); l.castShadow = true; hall.add(l);
         });
-        const lab = textPlane('โถงกลาง (เปิดโล่งถึงชั้น 4)', 6, 0x5d564c); const lp = P(0.47, 0.47); lab.position.set(lp[0], y + 0.03, lp[1]); lab.rotation.z = TXA; g.add(lab);
+        const lab = textPlane('โถงกลาง (เปิดโล่งถึงชั้น 4)', 6, 0x5d564c); const lp = P(0.47, 0.47); lab.position.set(lp[0], y + 0.03, lp[1]); lab.rotation.z = TXA; hall.add(lab);
+        own(hall, 'hall');
     }
     // floor 3 — เทียบผัง resources/plans/floor3.png: u = (x-270)/605, v = (y-15)/603
     // ผนังเฉียงในผังอยู่ลึกกว่าโมเดล → Nap Zone / ANAP / ห้องย่อย วางอิงผนังเฉียงของโมเดล (W(t, d): t ตามแนวผนัง 0..1, d ระยะเข้าข้างใน)
@@ -856,6 +859,7 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
         if (k === 'gate') return p;
         if (k === 'counter') return p.concat([V(0.6, 0.54, y2), V(0.59, 0.485, y2)]);
         if (k === 'secretary') return p.concat([V(0.5, 0.435, y2), V(0.2, 0.435, y2), V(0.09, 0.435, y2)]); // โถงกลาง → ประตูสำนักงานเลขานุการ
+        if (k === 'hall') return p.concat([V(0.52, 0.5, y2)]); // ผ่านประตูกั้นเข้าโถงกลาง
         if (k === 'isan') return p.concat([V(0.5, 0.42, y2), V(0.4, 0.24, y2), V(0.355, 0.17, y2), V(0.3, 0.09, y2)]);
         // ขึ้นบันไดกลางโถง → สะพานลงสนามหญ้า (จุด I) ชั้น 3
         p.push(V(0.47, 0.4, y2), V(0.39, 0.26, y2), V(0.3, 0.34, (y2 + y3) / 2), V(0.36, 0.28, y3), V(0.37, 0.205, y3));
@@ -946,7 +950,7 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
         const ol = offset(OUT, 0.6).map((p) => new THREE.Vector3(p[0], 0.05, p[1]));
         holoG.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(ol), new THREE.LineBasicMaterial({ color: 0x38d6ff })));
     }
-    const HOTC = { gate: 0x38d6ff, counter: 0xffd34d, secretary: 0xff9a6b, isan: 0xff6bc1, booths: 0x4dff9a, nap: 0xc6f06b, carrels: 0xffb86b, complab: 0x5ee0c8, rooms: 0x8c9bff, lab: 0xd08bff, a410: 0xff8f8f };
+    const HOTC = { gate: 0x38d6ff, counter: 0xffd34d, secretary: 0xff9a6b, isan: 0xff6bc1, hall: 0x7cf2ff, booths: 0x4dff9a, nap: 0xc6f06b, carrels: 0xffb86b, complab: 0x5ee0c8, rooms: 0x8c9bff, lab: 0xd08bff, a410: 0xff8f8f };
     const HG = {
         base: new THREE.MeshStandardMaterial({ color: 0x1c5fc4, emissive: 0x0a3a90, emissiveIntensity: 0.7, transparent: true, opacity: 0.12, depthWrite: false, roughness: 0.4 }),
         glass: new THREE.MeshStandardMaterial({ color: 0x3aa0ff, emissive: 0x0b4fb0, emissiveIntensity: 0.6, transparent: true, opacity: 0.2, depthWrite: false }),

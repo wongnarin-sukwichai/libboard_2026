@@ -15,9 +15,9 @@ use Inertia\Response;
 class LoginController extends Controller
 {
     /** /login = หน้าแรกที่เปิด modal เข้าสู่ระบบไว้ */
-    public function show(HomeController $home): Response
+    public function show(Request $request, HomeController $home): Response
     {
-        return $home->index(openLogin: true);
+        return $home->index($request, openLogin: true);
     }
 
     /** ช่องทางเข้าสู่ระบบที่เปิดอยู่ (แชร์ให้ modal ผ่าน Inertia) */

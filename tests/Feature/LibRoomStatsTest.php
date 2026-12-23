@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Setting;
 use App\Models\SourceSnapshot;
+use App\Support\Sources;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -16,8 +18,9 @@ class LibRoomStatsTest extends TestCase
     {
         parent::setUp();
         config(['inertia.ssr.enabled' => false]); // ไม่ให้คำขอภายในของ Inertia ปนกับคำขอไป LibRoom
+        $this->unlockHome();
         Http::preventStrayRequests();
-        config(['services.libroom' => ['url' => 'https://libroom.test/app/', 'token' => 'secret-token', 'refresh_minutes' => 10]]);
+        Sources::save('libroom', 'https://libroom.test/app/', 'secret-token', null);
     }
 
     private function zone(int $id, string $title, array $rooms, array $hourly, int $today, int $nov = 0): array
@@ -131,8 +134,37 @@ class LibRoomStatsTest extends TestCase
     public function test_does_nothing_when_not_configured(): void
     {
         Http::fake();
-        config(['services.libroom.token' => null]);
+        Setting::query()->where('key', 'like', 'api.libroom.%')->delete();
         $this->getJson('/data/dashboard')->assertOk()->assertJsonPath('booths', null);
         Http::assertNothingSent();
+    }
+
+    public function test_history_months_and_last_year(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 23));
+        Http::fake(['libroom.test/*' => function ($r) {
+            $p = $this->payload();
+            $p['month'] = $r['month'];
+            if (str_starts_with($r['month'], '2025')) {
+                $p['months'] = array_map(fn ($m) => ['key' => str_replace('2026', '2025', $m['key']), 'label' => str_replace('2569', '2568', $m['label'])], $p['months']);
+            }
+
+            return Http::response($p);
+        }]);
+
+        $this->getJson('/data/history/libroom?month=2026-11')->assertOk()
+            ->assertJsonPath('month', '2026-11')->assertJsonPath('current', 10)->assertJsonPath('monthText', 'พฤศจิกายน 2569')->assertJsonPath('stale', false);
+        $this->getJson('/data/history/libroom?month=2025-12')->assertOk()->assertJsonPath('yearText', 'มกราคม – ธันวาคม 2568');
+        $this->getJson('/data/history/libroom?month=2026-09')->assertStatus(422);
+        Http::assertSent(fn ($r) => $r->url() === 'https://libroom.test/app/api/stats/usage/summary?month=2026-11');
+    }
+
+    public function test_history_with_old_libroom_api_is_an_error_not_wrong_numbers(): void
+    {
+        // LibRoom บน host ที่ยังไม่อัปเดต ไม่สนใจ ?month= แล้วส่งเดือนนี้กลับมา → ต้องไม่แสดงเป็นข้อมูลเดือนก่อน
+        $this->travelTo(now()->setDate(2026, 12, 23));
+        Http::fake(['libroom.test/*' => Http::response($this->payload())]);
+
+        $this->getJson('/data/history/libroom?month=2026-11')->assertStatus(503);
     }
 }

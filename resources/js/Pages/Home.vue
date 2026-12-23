@@ -7,6 +7,9 @@ import { notify } from '@/Components/FlashToast.vue';
 import PinModal from '@/Components/PinModal.vue';
 import StatsPanel from '@/dashboard/StatsPanel.vue';
 import UsageModal from '@/dashboard/UsageModal.vue';
+import ComputerModal from '@/dashboard/ComputerModal.vue';
+import PersonnelModal from '@/dashboard/PersonnelModal.vue';
+import { usePersonnel } from '@/dashboard/usePersonnel';
 import { createBuildingScene, FONT } from '@/dashboard/buildingScene';
 import { HS, KC, kpis } from '@/dashboard/hotspots';
 
@@ -16,6 +19,7 @@ import { HS, KC, kpis } from '@/dashboard/hotspots';
 const props = defineProps({
     dashboard: { type: Object, required: true },
     pollSeconds: { type: Number, default: 10 },
+    secretaryOpen: { type: Boolean, default: false }, // ใส่ PIN เลขานุการแล้วในเบราว์เซอร์นี้ (คุกกี้ session)
 });
 
 const data = ref(props.dashboard);
@@ -24,6 +28,9 @@ const sel = ref(null);
 const pin = ref(null); // { key, tab, title, sub, action } — จุดที่ต้องใส่ PIN ก่อน ถูกแล้วเปิดแผงที่แท็บนั้น
 const tab = ref(null); // แท็บในแผงของจุดที่มี HS.tabs (2C)
 const usageOpen = ref(false); // หน้าต่างสถิติระบบ LibRoom (ปุ่มในแผง 3A/3B/4B)
+const computersOpen = ref(false); // หน้าต่างสถิติคอมพิวเตอร์ (ปุ่มในแผง 3C)
+const personnelOpen = ref(false); // หน้าต่างสถิติงานบุคคล (ปุ่มในแท็บ "บุคคล" ของ 2C)
+const secOpen = ref(props.secretaryOpen); // PIN เลขานุการ: ใส่ครั้งเดียวจำจนปิดเบราว์เซอร์ (ผู้ใช้ตกลง 2026-12-23)
 const holo = ref(false);
 const dark = ref(false);
 const kiosk = ref(false);
@@ -53,11 +60,15 @@ function select(k) {
     if (HS[k].locked) return openLocked(k);
     show(k);
 }
-// จุดที่ล็อก: แผงเปิดอยู่แล้ว = แค่สลับแท็บ · ยังไม่เปิด = ถาม PIN ก่อน (ปิดแผงหรือไปจุดอื่นแล้วต้องใส่ PIN ใหม่)
+// จุดที่ล็อก: แผงเปิดอยู่แล้ว = แค่สลับแท็บ · ใส่ PIN แล้ว (จำจนปิดเบราว์เซอร์) = เปิดเลย · ยังไม่ใส่ = ถาม PIN ก่อน
 function openLocked(k, t = null) {
     if (sel.value === k) {
         if (t) tab.value = t;
         return;
+    }
+    if (secOpen.value) {
+        tab.value = t ?? HS[k].tabs?.[0].key ?? null;
+        return show(k);
     }
     const want = HS[k].tabs?.find((x) => x.key === t);
     pin.value = {
@@ -69,6 +80,7 @@ function openLocked(k, t = null) {
     };
 }
 function onPin() {
+    secOpen.value = true;
     tab.value = pin.value.tab;
     show(pin.value.key);
 }
@@ -89,9 +101,24 @@ function setFloor(v) {
     view.value = v;
     scene?.setView(v);
 }
+// สถิติงานบุคคล: โหลดเมื่อเปิดแท็บ "บุคคล" เท่านั้น · 401 = PIN เลขานุการถูกเปลี่ยน → ปิดแผง ต้องใส่ใหม่
+const personnel = usePersonnel(() => sel.value === 'secretary' && tab.value === 'personnel', () => {
+    secOpen.value = false;
+    personnelOpen.value = false;
+    select(null);
+});
+// โหมด kiosk ไม่มีการใช้งาน 90 วิ: ล็อก PIN เลขานุการกลับ (เครื่องสาธารณะ ไม่ปิดเบราว์เซอร์ คนถัดไปต้องไม่เห็นข้อมูลต่อ)
+function lockSecretary() {
+    if (!secOpen.value) return;
+    secOpen.value = false;
+    const xsrf = decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '');
+    fetch('/secretary/lock', { method: 'POST', headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrf } }).catch(() => {});
+}
 function reset() {
     pin.value = null;
     usageOpen.value = false;
+    computersOpen.value = false;
+    personnelOpen.value = false;
     select(null);
     setFloor('all');
 }
@@ -140,7 +167,7 @@ function toggleSpin() {
 
 /* ---------- Kiosk ---------- */
 // เปิด modal แล้วโมเดลหยุดหมุน ปิดแล้วหมุนต่อเอง (ผู้ใช้ขอ 2026-12-21)
-watch(() => usageOpen.value || !!pin.value, (open) => scene?.holdRotate(open));
+watch(() => usageOpen.value || computersOpen.value || personnelOpen.value || !!pin.value, (open) => scene?.holdRotate(open));
 let idleTimer = null;
 function idle() {
     clearTimeout(idleTimer);
@@ -148,6 +175,7 @@ function idle() {
     if (scene?.getAutoRotate() && !spin.value) scene.setAutoRotate(false);
     idleTimer = setTimeout(() => {
         reset();
+        lockSecretary();
         scene?.setAutoRotate(true);
     }, 90000);
 }
@@ -180,6 +208,7 @@ async function refresh() {
     if (document.hidden) return;
     try {
         const res = await fetch('/data/dashboard', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        if (res.status === 401) return window.location.reload(); // PIN หน้าแรกถูกเปลี่ยน / ออกจากระบบ → กลับหน้าใส่ PIN
         if (!res.ok) return;
         data.value = await res.json();
     } catch {
@@ -243,6 +272,8 @@ onBeforeUnmount(() => {
     <PinModal v-if="pin" :title="pin.title" :sub="pin.sub" :action="pin.action" @success="onPin" @close="pin = null" />
 
     <UsageModal :holo="holo" v-if="usageOpen && data.usage" :usage="data.usage" @close="usageOpen = false" />
+    <ComputerModal :holo="holo" v-if="computersOpen && data.complab" :current="data.complab" @close="computersOpen = false" />
+    <PersonnelModal :holo="holo" v-if="personnelOpen && personnel.state.stats" :current="personnel.state.stats" @close="personnelOpen = false" />
 
     <!-- ปุ่มบนแถบหัว (ใน PublicLayout) -->
     <Teleport defer to="#header-tools">
@@ -299,7 +330,7 @@ onBeforeUnmount(() => {
 
             <aside ref="panelEl" class="panel" aria-live="polite" :style="{ '--c': sel ? KC[sel] : '#38d6ff' }">
                 <Transition name="fade" mode="out-in">
-                    <StatsPanel :key="sel ?? 'overview'" :sel="sel" :data="data" :theme="theme" :tab="tab" @tab="tab = $event" @select="select" @action="onAction" @usage="usageOpen = true" />
+                    <StatsPanel :key="sel ?? 'overview'" :sel="sel" :data="data" :theme="theme" :tab="tab" @tab="tab = $event" @select="select" @action="onAction" @usage="usageOpen = true" @computers="computersOpen = true" :personnel="personnel.state" @personnel="personnelOpen = true" />
                 </Transition>
             </aside>
         </main>

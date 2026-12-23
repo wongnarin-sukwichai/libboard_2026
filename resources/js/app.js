@@ -17,7 +17,7 @@ window.fetch = (input, init) => nativeFetch(typeof input === 'string' ? url(inpu
 const pages = import.meta.glob('./Pages/**/*.vue');
 
 // หน้าสาธารณะใช้ PublicLayout (แถบหัวดำ + ปุ่มเข้าสู่ระบบ) ที่เหลือ (หลังบ้าน) ใช้ AppLayout (sidebar)
-const publicPages = ['Home'];
+const publicPages = ['Home', 'HomeLock'];
 
 createInertiaApp({
     title: (title) => (title ? `${title} · แดชบอร์ดสำนักวิทยบริการ` : 'แดชบอร์ดสำนักวิทยบริการ'),

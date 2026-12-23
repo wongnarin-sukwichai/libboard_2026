@@ -16,6 +16,9 @@ export const monthRange = () => {
     return `${d.getDate() > 1 ? '1–' : ''}${d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}`;
 };
 
+/** "▲ 106% จากเดือนก่อน" (สถิติคอมพิวเตอร์) */
+export const changeText = (c) => (c.change == null ? '' : `${c.change >= 0 ? '▲' : '▼'} ${fmt(Math.abs(c.change), 1)}% จากเดือนก่อน`);
+
 /** ระบบจองห้อง LibRoom (host จริง) + ปุ่มท้ายแผงของจุดที่ใช้ LibRoom: 3A, 3B, 4B */
 export const LIBROOM_URL = 'https://liboffice.msu.ac.th/libroom';
 const LIBROOM_ACTS = [
@@ -24,20 +27,21 @@ const LIBROOM_ACTS = [
 ];
 
 /** สีประจำจุด (โหมดโฮโลแกรม) */
-export const KC = { gate: '#38d6ff', counter: '#ffd34d', secretary: '#ff9a6b', isan: '#ff6bc1', booths: '#4dff9a', nap: '#c6f06b', carrels: '#ffb86b', complab: '#5ee0c8', rooms: '#8c9bff', lab: '#d08bff', a410: '#ff8f8f' };
+export const KC = { gate: '#38d6ff', counter: '#ffd34d', secretary: '#ff9a6b', isan: '#ff6bc1', hall: '#7cf2ff', booths: '#4dff9a', nap: '#c6f06b', carrels: '#ffb86b', complab: '#5ee0c8', rooms: '#8c9bff', lab: '#d08bff', a410: '#ff8f8f' };
 
 /**
  * tiles(D)  → [[ชื่อ, ค่า, หน่วย, หมายเหตุสีเขียว]]
  * chart     → [หัวข้อ, (D) => ค่ารายชั่วโมง 13 ช่อง, หน่วยใน tooltip]
  * extra(D)  → บล็อกเพิ่มเติม: {type:'bars', title, rows:[[ชื่อ,ค่า]], unit} | {type:'list', title, items:[[ซ้าย,ขวา]]}
- * acts      → ปุ่มท้ายแผง: ข้อความ (ยังไม่มีระบบจริง กดแล้วขึ้น toast) | {label, icon, open:'usage'} เปิดหน้าต่างสถิติ LibRoom | {label, href} ลิงก์ตัวเล็กเปิดแท็บใหม่
+ * acts      → ปุ่มท้ายแผง: ข้อความ (ยังไม่มีระบบจริง กดแล้วขึ้น toast) | {label, icon, open:'usage'|'computers', need} เปิดหน้าต่างสถิติ (need = key ข้อมูลที่ต้องมี ค่าเริ่มต้น usage) | {label, href} ลิงก์ตัวเล็กเปิดแท็บใหม่
+ * sub       → ข้อความ (ใช้ใน tooltip บนโมเดลด้วย) · subOf(D) → ข้อความที่มีตัวเลข แสดงในแผงแทน sub · source → ชื่อระบบในข้อความ "ยังไม่มีข้อมูลจาก…" (จุดที่มี top, ค่าเริ่มต้น ระบบ LibRoom)
  * locked    → URL ตรวจ PIN: กดจุดนี้แล้วเปิด modal แป้นตัวเลข (Components/PinModal.vue) ก่อน ถูกแล้วจึงเปิดแผง
  * tabs      → แท็บในแผง [{key, label, empty}] (2C: สองงานจากสำนักงานเดียวกัน) · empty = แท็บนั้นยังไม่มีข้อมูล
  * empty     → ยังไม่มีข้อมูล: แผงแสดงรูป + ข้อความ "ยังไม่มีข้อมูลสถิติ" ไม่ต้องมี tiles/chart
  *
  * ป้ายหมุด n = ชั้น + ตัวอักษรเรียงตามจุดที่กดได้ (2A, 2B, 2C…) — ไม่ใช่ตัวอักษรในผังที่ผู้ใช้ส่งมา
- * เทียบผังชั้น 2 (resources/plans/floor2.png): จุด B = 2A ประตู · E = 2B เคาน์เตอร์ · G = 2C เลขานุการ · H = 2D ศูนย์อีสานฯ
- * เทียบผังชั้น 3 (resources/plans/floor3.png): จุด B (ROOM 03–07) + C (ROOM 01–02) = 3A ห้องย่อย · D = 3B Nap Zone · F = 3C ห้องคอมพิวเตอร์
+ * เทียบผังชั้น 2 (resources/plans/floor2.png): จุด B = 2A ประตู · E = 2B เคาน์เตอร์ · G = 2C เลขานุการ · H = 2D ศูนย์อีสานฯ · C โถงกลาง = 2E
+ * เทียบผังชั้น 3 (resources/plans/floor3.png): จุด B (ROOM 03–07) + C (ROOM 01–02) = 3A ห้องย่อย · D = 3B Nap Zone · F = 3C (ห้องคอมพิวเตอร์ → แผงแสดงสถิติคอมพิวเตอร์ทุกโซน)
  * เทียบผังชั้น 4 (resources/plans/floor4.png): D ห้องอบรมคอมพิวเตอร์ A412 = 4A · B/C ห้องเรียนรู้ A·B·C (21 ห้อง) = 4B · จุด A ห้องอ่านเดี่ยวหน้าห้องเรียนรู้ = 4C (ผู้ใช้สลับ 4A↔4C) · E ห้อง A410 = 4D
  */
 // แผง 3A/3B/4B โครงเดียวกัน (ผู้ใช้ตกลง 2026-12-21): ผู้ใช้เดือนนี้ + การจองวันนี้ → แยกตามห้อง → ช่วงเวลาที่คนใช้มากที่สุด
@@ -55,7 +59,7 @@ export const HS = {
     gate: {
         n: '2A', floor: 2, uv: [0.593, 0.595],
         title: 'ประตูทางเข้า–ออก', sub: 'ชั้น 2 · ระบบประตูอัตโนมัติ',
-        img: '/img/dashboard/floor2/b-gate.jpg',
+        img: '/img/dashboard/floor2/b-gate-2.jpg', empty: true, // ยังเป็นข้อมูลจำลอง (ผู้ใช้สั่ง 2026-12-23) · มีข้อมูลจริงแล้วเอา empty ออก
         tiles: (D) => {
             const p = peakHour(D.gate.hourly);
             return [
@@ -73,7 +77,7 @@ export const HS = {
     counter: {
         n: '2B', floor: 2, uv: [0.6, 0.47],
         title: 'เคาน์เตอร์บริการยืม–คืน', sub: 'ชั้น 2 · ระบบห้องสมุดอัตโนมัติ',
-        img: '/img/dashboard/floor2/e-counter.jpg',
+        img: '/img/dashboard/floor2/e-counter.jpg', empty: true, // ยังเป็นข้อมูลจำลอง
         tiles: (D) => [
             ['ยืมวันนี้', fmt(D.circulation.borrow), 'เล่ม', ''],
             ['คืนวันนี้', fmt(D.circulation.return), 'เล่ม', ''],
@@ -92,13 +96,18 @@ export const HS = {
         img: '/img/dashboard/floor2/g-secretary.jpg', locked: '/secretary/pin',
         tabs: [
             { key: 'plan', label: 'นโยบายและแผน', empty: true },
-            { key: 'personnel', label: 'บุคคล', empty: true },
+            { key: 'personnel', label: 'บุคคล' }, // ข้อมูลจาก LibWork ผ่าน GET /secretary/personnel (dashboard/PersonnelPanel.vue)
         ],
     },
     isan: {
         n: '2D', floor: 2, uv: [0.3, 0.08],
         title: 'ศูนย์สารนิเทศอีสานสิรินธร', sub: 'ชั้น 2 · ข้อมูลท้องถิ่นอีสาน',
-        img: '/img/dashboard/floor2/h-isan.jpg', empty: true,
+        img: '/img/dashboard/floor2/h-isan-2.jpg', empty: true,
+    },
+    hall: {
+        n: '2E', floor: 2, uv: [0.47, 0.47],
+        title: 'โถงกลาง', sub: 'ชั้น 2 · โถงเปิดโล่งถึงชั้น 4',
+        img: '/img/dashboard/floor2/c-hall-2.jpg', empty: true,
     },
     booths: {
         n: '3A', floor: 3, uv: [0.686, 0.475],
@@ -120,23 +129,26 @@ export const HS = {
         extra: () => [],
         acts: LIBROOM_ACTS,
     },
+    // 3C = สถิติคอมพิวเตอร์ทุกโซน (ระบบ ComLib · ผู้ใช้ตกลง 2026-12-23) · DLP อยู่อีกอาคารแต่นับรวม
     complab: {
         n: '3C', floor: 3, uv: [0.09, 0.66],
-        title: 'ห้องคอมพิวเตอร์', sub: 'ชั้น 3 · คอมพิวเตอร์บริการสืบค้น',
+        title: 'สถิติคอมพิวเตอร์', sub: 'คอมพิวเตอร์ทุกโซน',
+        subOf: (D) => (D.complab ? `คอมพิวเตอร์ทุกโซน · ${fmt(D.complab.machineCount)} เครื่อง` : null),
         img: '/img/dashboard/floor3/f-computer-lab.jpg',
+        source: 'ระบบคอมพิวเตอร์',
         tiles: (D) => [
-            ['เครื่องใช้งานอยู่', D.complab.in_use, `/ ${D.complab.pcs}`, ''],
-            ['ผู้ใช้วันนี้', fmt(D.complab.users_today), 'คน', ''],
-            ['เวลาใช้เฉลี่ย', D.complab.avg_minutes, 'นาที', ''],
+            ['เข้าใช้งานทั้งหมด', D.complab.sessions, 'ครั้ง', changeText(D.complab)],
+            ['โซนที่ใช้งานสูงสุด', D.complab.leading?.short ?? '–', '', D.complab.leading ? `${fmt(D.complab.leading.sessions)} ครั้ง · ${fmt(D.complab.leading.share, 1)}%` : ''],
         ],
-        chart: ['เครื่องที่ใช้งานรายชั่วโมง', (D) => D.complab.hourly_in_use, ' เครื่อง'],
-        extra: (D) => [{ type: 'bars', title: 'การใช้งานวันนี้', rows: D.complab.by_use, unit: 'ครั้ง' }],
-        acts: ['ดูสถิติย้อนหลัง'],
+        top: (D) => ({ title: 'จำนวนครั้งแยกตามโซน (เดือนนี้)', unit: 'ครั้ง', rows: D.complab.zones.map((z) => [z.short, z.sessions, z.label]) }),
+        chart: ['ช่วงเวลาที่คนใช้มากที่สุด (เดือนนี้)', (D) => D.complab.hourly, ' ครั้ง', 'peak'],
+        extra: () => [],
+        acts: [{ label: 'ดูสถิติคอมพิวเตอร์', icon: 'chart', open: 'computers', need: 'complab' }],
     },
     carrels: {
         n: '4C', floor: 4, uv: [0.215, 0.43],
         title: 'ห้องอ่านเดี่ยว (Carrel)', sub: 'ชั้น 4 · ทางเดินหน้าห้องเรียนรู้',
-        img: '/img/dashboard/floor4/a-carrels.jpg',
+        img: '/img/dashboard/floor4/a-carrels.jpg', empty: true, // ยังเป็นข้อมูลจำลอง
         tiles: (D) => [
             ['ใช้อยู่ตอนนี้', D.carrels.in_use, `/ ${D.carrels.seats}`, ''],
             ['ผู้ใช้วันนี้', fmt(D.carrels.users_today), 'คน', ''],
@@ -159,7 +171,7 @@ export const HS = {
     lab: {
         n: '4A', floor: 4, uv: [0.415, 0.678],
         title: 'ห้องอบรมคอมพิวเตอร์ A412', sub: 'ชั้น 4 · ระบบจัดการเครื่องและตารางอบรม',
-        img: '/img/dashboard/floor4/c-a412.jpg',
+        img: '/img/dashboard/floor4/c-a412.jpg', empty: true, // ยังเป็นข้อมูลจำลอง
         tiles: (D) => [
             ['เครื่องใช้งานอยู่', D.lab.in_use, `/ ${D.lab.pcs}`, ''],
             ['ผู้เข้าอบรมวันนี้', D.lab.trainees_today, 'คน', ''],

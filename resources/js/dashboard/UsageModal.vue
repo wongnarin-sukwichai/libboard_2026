@@ -1,43 +1,61 @@
 <script setup>
 import { computed, ref } from 'vue';
 import AnimatedNumber from '@/Components/AnimatedNumber.vue';
+import Icon from '@/Components/Icon.vue';
 import Modal from '@/Components/Modal.vue';
 import GroupedBars from '@/dashboard/GroupedBars.vue';
 import { useInView } from '@/composables/useInView';
 import { useTweenedList } from '@/composables/useTween';
 import { fmt } from '@/dashboard/hotspots';
 import { styleOf } from '@/dashboard/locationStyle';
+import { monthOptions, useHistory } from '@/dashboard/useHistory';
 
 // หน้าต่าง "สถิติระบบ LibRoom": โครงเดียวกับเมนูสถิติการเข้าใช้งานของ LibRoom (ผู้ใช้ส่งภาพ 2026-12-21) ปรับเป็นธีมแดชบอร์ด
 // การ์ดยอดรวม+อาคาร · แนวโน้มรายเดือน (เฉพาะปีนี้) · เดือนนี้เทียบเดือนก่อน · สัดส่วนอาคาร · จัดอันดับโซน
-// ทุกตัวเลข/กราฟขยับ (นับจาก 0 เมื่อเห็น · สลับเดือนนี้/ปีนี้แล้วไหลไปค่าใหม่ จึงห้ามใส่ :key ตาม period)
+// ทุกตัวเลข/กราฟขยับ (นับจาก 0 เมื่อเห็น · สลับรายเดือน/รายปี หรือเลือกช่วงอื่นแล้วไหลไปค่าใหม่ จึงห้ามใส่ :key ตาม period)
 // ยอดรวมเท่านั้น ไม่แยกตามหมุด · สีประจำอาคารมาจาก locationStyle.js
 // โหมดโฮโลแกรม (holo): พื้นน้ำเงินเข้ม + สีอาคารชุดที่เลือกไว้สำหรับพื้นเข้ม (locationStyle.js) · สีอื่นเป็นตัวแปร --u-* / --color-* ท้ายไฟล์
 const props = defineProps({ usage: { type: Object, required: true }, holo: { type: Boolean, default: false } });
 const emit = defineEmits(['close']);
 
-const PREV = computed(() => (props.holo ? '#a3b4d2' : '#cfc8b8')); // เดือนก่อน = เทาจาง
-const locations = computed(() => props.usage.locations.map((l) => ({ ...l, short: styleOf(l).short, color: styleOf(l)[props.holo ? 'holo' : 'color'] })));
 const period = ref('month');
-const periods = [['month', 'เดือนนี้'], ['year', 'ปีนี้']];
-const rangeText = computed(() => (period.value === 'month' ? `เดือนนี้ (${props.usage.monthText})` : `ปีนี้ (${props.usage.yearText})`));
+// ดูย้อนหลัง (ผู้ใช้ตกลง 2026-12-23): รายเดือน = 3 เดือนล่าสุด · รายปี = ปีนี้ / ปีก่อน (ปีปฏิทิน ม.ค.–ธ.ค.) · u = ข้อมูลชุดที่แสดงอยู่
+const { month: picked, view: u, loading, error } = useHistory('libroom', () => props.usage, 3);
+const nowKey = computed(() => props.usage.month);
+const isNow = computed(() => u.value.month === nowKey.value); // ข้อมูลชุดที่แสดงคือเดือนนี้/ปีนี้
+const options = computed(() => {
+    if (period.value === 'month') return monthOptions(nowKey.value, 3);
+    const y = Number(nowKey.value.slice(0, 4));
+    return [{ key: nowKey.value, label: `ปี ${y + 543}` }, { key: `${y - 1}-12`, label: `ปี ${y + 542}` }];
+});
+function setPeriod(p) {
+    period.value = p;
+    picked.value = nowKey.value; // สลับรายเดือน/รายปี แล้วเริ่มที่เดือนนี้/ปีนี้
+}
+
+const PREV = computed(() => (props.holo ? '#a3b4d2' : '#cfc8b8')); // เดือนก่อน = เทาจาง
+const locations = computed(() => u.value.locations.map((l) => ({ ...l, short: styleOf(l).short, color: styleOf(l)[props.holo ? 'holo' : 'color'] })));
+const periods = [['month', 'รายเดือน'], ['year', 'รายปี']];
+const rangeText = computed(() =>
+    period.value === 'month' ? (isNow.value ? `เดือนนี้ (${u.value.monthText})` : u.value.monthText) : isNow.value ? `ปีนี้ (${u.value.yearText})` : u.value.yearText,
+);
 
 const add = (a, b) => a + b;
-const pick = (z) => (period.value === 'month' ? z.monthly[props.usage.current] : z.monthly.reduce(add, 0));
+const pick = (z) => (period.value === 'month' ? z.monthly[u.value.current] : z.monthly.reduce(add, 0));
 const byLoc = computed(() =>
     locations.value.map((l) => {
-        const zones = props.usage.zones.filter((z) => z.loc === l.id);
-        return { ...l, total: zones.map(pick).reduce(add, 0), monthly: props.usage.months.map((_, i) => zones.reduce((a, z) => a + z.monthly[i], 0)) };
+        const zones = u.value.zones.filter((z) => z.loc === l.id);
+        return { ...l, total: zones.map(pick).reduce(add, 0), monthly: u.value.months.map((_, i) => zones.reduce((a, z) => a + z.monthly[i], 0)) };
     }),
 );
 const total = computed(() => byLoc.value.reduce((a, l) => a + l.total, 0));
 
 const trendSeries = computed(() => byLoc.value.map((l) => ({ label: l.title, color: l.color, data: l.monthly })));
 const momSeries = computed(() => [
-    { label: props.usage.mom.previous, color: PREV.value, data: props.usage.locations.map((l) => l.previous) },
-    { label: props.usage.mom.current, color: locations.value.map((l) => l.color), data: props.usage.locations.map((l) => l.current) },
+    { label: u.value.mom.previous, color: PREV.value, data: u.value.locations.map((l) => l.previous) },
+    { label: u.value.mom.current, color: locations.value.map((l) => l.color), data: u.value.locations.map((l) => l.current) },
 ]);
-const asOf = computed(() => new Date(props.usage.fetchedAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }));
+const asOf = computed(() => new Date(u.value.fetchedAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }));
 const num = (n) => n.toLocaleString('th-TH', { maximumFractionDigits: 1 });
 const delta = (l) => {
     if (!l.previous) return { mark: l.current ? 'ใหม่' : '–', v: null, cls: 'text-muted' };
@@ -60,29 +78,38 @@ const arcs = computed(() => {
     });
 });
 const ranking = computed(() =>
-    props.usage.zones
+    u.value.zones
         .map((z) => ({ id: z.id, title: z.title, v: pick(z), loc: locations.value.find((l) => l.id === z.loc) }))
         .sort((a, b) => b.v - a.v),
 );
 // ความยาวแท่งเป็นสัดส่วนของอันดับ 1 เก็บตามลำดับโซนเดิม (ไม่ใช่ตามอันดับ) ตอนสลับช่วงเวลาแท่งจะไหลถูกตัว
 const rankEl = ref(null);
-const widths = useTweenedList(() => props.usage.zones.map((z) => (pick(z) / (ranking.value[0].v || 1)) * 100), 1000, useInView(rankEl, 0.15));
-const widthOf = (id) => `${widths.value[props.usage.zones.findIndex((z) => z.id === id)]}%`;
+const widths = useTweenedList(() => u.value.zones.map((z) => (pick(z) / (ranking.value[0].v || 1)) * 100), 1000, useInView(rankEl, 0.15));
+const widthOf = (id) => `${widths.value[u.value.zones.findIndex((z) => z.id === id)]}%`;
 </script>
 
 <template>
     <Modal title="สถิติระบบ LibRoom" :width="`max-w-6xl usage-modal${holo ? ' holo' : ''}`" @close="emit('close')">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <p><b>สถิติการเข้าใช้งาน · {{ period === 'month' ? usage.monthText : usage.yearText }}</b> <span class="text-muted">· หน่วย: {{ usage.unit }}</span></p>
-            <div class="grp" role="group" aria-label="ช่วงเวลา">
-                <button v-for="p in periods" :key="p[0]" type="button" :aria-pressed="period === p[0]" @click="period = p[0]">{{ p[1] }}</button>
+            <p><b>สถิติการเข้าใช้งาน · {{ period === 'month' ? u.monthText : u.yearText }}</b> <span class="text-muted">· หน่วย: {{ u.unit }}</span></p>
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="grp" role="group" aria-label="ช่วงเวลา">
+                    <button v-for="p in periods" :key="p[0]" type="button" :aria-pressed="period === p[0]" :disabled="loading" @click="setPeriod(p[0])">{{ p[1] }}</button>
+                </div>
+                <span class="sel">
+                    <select v-model="picked" :disabled="loading" :aria-label="period === 'month' ? 'เลือกเดือน' : 'เลือกปี'">
+                        <option v-for="o in options" :key="o.key" :value="o.key">{{ o.label }}</option>
+                    </select>
+                    <Icon :name="loading ? 'refresh' : 'calendar'" :class="{ 'animate-spin': loading }" />
+                </span>
             </div>
         </div>
+        <p v-if="error" class="mt-2 text-sm text-[var(--u-down)]">{{ error }}</p>
 
-            <div class="mt-4 grid gap-4">
+            <div class="mt-4 grid gap-4 transition-opacity" :class="{ 'opacity-60': loading }">
                 <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <div class="sum" :style="{ '--c': holo ? '#4dff9a' : 'var(--color-ok)' }"><span><i />รวมทุกพื้นที่</span><b><AnimatedNumber :value="total" /></b><small>{{ usage.unit }}</small></div>
-                    <div v-for="l in byLoc" :key="l.id" class="sum" :style="{ '--c': l.color }"><span><i />{{ l.title }}</span><b><AnimatedNumber :value="l.total" /></b><small>{{ usage.unit }}</small></div>
+                    <div class="sum" :style="{ '--c': holo ? '#4dff9a' : 'var(--color-ok)' }"><span><i />รวมทุกพื้นที่</span><b><AnimatedNumber :value="total" /></b><small>{{ u.unit }}</small></div>
+                    <div v-for="l in byLoc" :key="l.id" class="sum" :style="{ '--c': l.color }"><span><i />{{ l.title }}</span><b><AnimatedNumber :value="l.total" /></b><small>{{ u.unit }}</small></div>
                 </div>
 
                 <Transition name="grow">
@@ -90,16 +117,16 @@ const widthOf = (id) => `${widths.value[props.usage.zones.findIndex((z) => z.id 
                     <h3>แนวโน้มรายเดือน</h3>
                     <p class="sub">{{ rangeText }} · เทียบแต่ละอาคาร · ชี้ที่แท่งเพื่อดูตัวเลข</p>
                     <div class="leg"><span v-for="l in locations" :key="l.id"><i :style="{ background: l.color }" />{{ l.title }}</span></div>
-                    <GroupedBars :labels="usage.months" :series="trendSeries" :unit="usage.unit" total name="แนวโน้มผู้เข้าใช้งานรายเดือน แยกตามอาคาร" />
+                    <GroupedBars :labels="u.months" :series="trendSeries" :unit="u.unit" total name="แนวโน้มผู้เข้าใช้งานรายเดือน แยกตามอาคาร" />
                 </section></div>
                 </Transition>
 
                 <div class="grid gap-4 lg:grid-cols-2">
                     <section class="box">
-                        <h3>เดือนนี้เทียบเดือนก่อน</h3>
-                        <p class="sub"><b class="chip">{{ usage.mom.current }} เทียบ {{ usage.mom.previous }}</b> ช่วงวันเดียวกัน</p>
-                        <div class="leg"><span><i :style="{ background: PREV }" />เดือนก่อน (แท่งซ้าย)</span><span>เดือนนี้ (แท่งขวา · สีอาคาร)</span></div>
-                        <GroupedBars class="!h-[210px]" :labels="locations.map((l) => l.short)" :series="momSeries" :unit="usage.unit" name="เดือนนี้เทียบเดือนก่อน แยกตามอาคาร" />
+                        <h3>{{ isNow ? 'เดือนนี้เทียบเดือนก่อน' : `${u.monthText} เทียบเดือนก่อน` }}</h3>
+                        <p class="sub"><b class="chip">{{ u.mom.current }} เทียบ {{ u.mom.previous }}</b> {{ isNow ? 'ช่วงวันเดียวกัน' : 'ทั้งเดือน' }}</p>
+                        <div class="leg"><span><i :style="{ background: PREV }" />เดือนก่อน (แท่งซ้าย)</span><span>{{ isNow ? 'เดือนนี้' : 'เดือนที่เลือก' }} (แท่งขวา · สีอาคาร)</span></div>
+                        <GroupedBars class="!h-[210px]" :labels="locations.map((l) => l.short)" :series="momSeries" :unit="u.unit" name="เดือนนี้เทียบเดือนก่อน แยกตามอาคาร" />
                         <ul class="lines">
                             <li v-for="l in locations" :key="l.id">
                                 <i :style="{ background: l.color }" /><span>{{ l.short }}</span>
@@ -114,9 +141,9 @@ const widthOf = (id) => `${widths.value[props.usage.zones.findIndex((z) => z.id 
                         <div ref="donutEl" class="donut">
                             <svg viewBox="0 0 42 42" role="img" :aria-label="`สัดส่วนตามอาคาร: ${arcs.map((a) => `${a.title} ${num(a.pct)}%`).join(', ')}`">
                                 <circle cx="21" cy="21" :r="RAD" fill="none" :style="{ stroke: 'var(--color-soft)' }" stroke-width="6" />
-                                <circle v-for="a in arcs" :key="a.id" cx="21" cy="21" :r="RAD" fill="none" :stroke="a.color" stroke-width="6" :stroke-dasharray="a.dash" :stroke-dashoffset="a.off"><title>{{ a.title }}: {{ fmt(a.total) }} {{ usage.unit }} ({{ num(a.pct) }}%)</title></circle>
+                                <circle v-for="a in arcs" :key="a.id" cx="21" cy="21" :r="RAD" fill="none" :stroke="a.color" stroke-width="6" :stroke-dasharray="a.dash" :stroke-dashoffset="a.off"><title>{{ a.title }}: {{ fmt(a.total) }} {{ u.unit }} ({{ num(a.pct) }}%)</title></circle>
                             </svg>
-                            <div><b><AnimatedNumber :value="total" /></b><small>{{ usage.unit }}</small></div>
+                            <div><b><AnimatedNumber :value="total" /></b><small>{{ u.unit }}</small></div>
                         </div>
                         <ul class="lines">
                             <li v-for="a in arcs" :key="a.id"><i :style="{ background: a.color }" /><span>{{ a.title }}</span><b><AnimatedNumber :value="a.total" /></b><span class="pc text-muted"><AnimatedNumber :value="a.pct" :decimals="1" />%</span></li>
@@ -129,14 +156,14 @@ const widthOf = (id) => `${widths.value[props.usage.zones.findIndex((z) => z.id 
                     <p class="sub"><b class="chip">{{ rangeText }}</b> เรียงจากมากไปน้อย · สีตามอาคาร</p>
                     <div class="leg"><span v-for="l in locations" :key="l.id"><i :style="{ background: l.color }" />{{ l.title }}</span></div>
                     <ol ref="rankEl"><TransitionGroup name="rank" tag="div" class="rank">
-                        <li v-for="r in ranking" :key="r.id" :title="`${r.loc.title}: ${fmt(r.v)} ${usage.unit}`">
+                        <li v-for="r in ranking" :key="r.id" :title="`${r.loc.title}: ${fmt(r.v)} ${u.unit}`">
                             <span>{{ r.title }}</span><i><i :style="{ width: widthOf(r.id), background: r.loc.color }" /></i><b><AnimatedNumber :value="r.v" /></b>
                         </li>
                     </TransitionGroup></ol>
                 </section>
             </div>
 
-        <p class="mt-4 text-xs text-muted">นับเฉพาะผู้ที่เช็คอิน · 1 คน ต่อ 1 ห้อง ต่อ 1 วัน นับเป็น 1 · ข้อมูล ณ {{ asOf }} น.<template v-if="usage.stale"> (ตอนนี้ติดต่อ LibRoom ไม่ได้ แสดงข้อมูลล่าสุดที่มี)</template></p>
+        <p class="mt-4 text-xs text-muted">นับเฉพาะผู้ที่เช็คอิน · 1 คน ต่อ 1 ห้อง ต่อ 1 วัน นับเป็น 1 · ข้อมูล ณ {{ asOf }} น.<template v-if="u.stale"> (ตอนนี้ติดต่อ LibRoom ไม่ได้ แสดงข้อมูลล่าสุดที่มี)</template></p>
     </Modal>
 </template>
 
@@ -146,6 +173,10 @@ const widthOf = (id) => `${widths.value[props.usage.zones.findIndex((z) => z.id 
 .grp button:hover:not([aria-pressed='true']) { background: var(--u-on-hover); }
 .grp button[aria-pressed='true'] { background: var(--u-on); color: var(--u-on-text); box-shadow: var(--u-glow); font-weight: 700; }
 .grp button:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 1px; }
+.sel { position: relative; display: block; }
+.sel select { min-width: 170px; min-height: 48px; padding: 0 40px 0 14px; border-radius: 12px; background: var(--color-soft); color: var(--color-ink); font-weight: 700; appearance: none; cursor: pointer; }
+.sel select:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 1px; }
+.sel :deep(svg) { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--color-muted); }
 .sum { padding: 12px 10px; border-radius: 14px; border-top: 4px solid var(--c); background: var(--color-soft); text-align: center; }
 .sum span { display: block; font-size: 13px; color: var(--color-muted); }
 .sum i { display: none; }
