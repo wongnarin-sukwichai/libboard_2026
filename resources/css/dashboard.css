@@ -943,3 +943,75 @@ body.dash-holo .dash .panel {
         top: calc(50% + var(--kpiH, 130px) / 2);
     }
 }
+
+/* ---------- ระบบประตู (2A · ผู้ใช้ตกลง 2026-12-24): กราฟรายวัน (แผงภาพรวม), ชีพจร (แผง 2A) ---------- */
+.dash {
+    --dgrid: rgba(0, 0, 0, 0.08);
+    --dlab: #8a8476;
+    --dmark: #16150f;
+    --dhover: rgba(0, 0, 0, 0.05);
+}
+body.dash-dark .dash {
+    --dgrid: rgba(255, 255, 255, 0.08);
+    --dlab: #9a948b;
+    --dmark: #f2eee8;
+    --dhover: rgba(255, 255, 255, 0.06);
+}
+body.dash-holo .dash {
+    --dgrid: rgba(120, 180, 255, 0.14);
+    --dlab: #86a9d8;
+    --dmark: #e3f2ff;
+    --dhover: rgba(56, 214, 255, 0.1);
+}
+.dash .dleg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin-bottom: 4px;
+    font-size: 12px;
+    color: var(--mute);
+}
+.dash .dleg span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.dash .dleg i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+.dash .pulse-box {
+    height: 128px;
+    padding: 6px 8px 0;
+    border-radius: 10px;
+    background: var(--card2, rgba(0, 0, 0, 0.03));
+}
+body.dash-holo .dash .pulse-box {
+    background: rgba(4, 16, 44, 0.45);
+}
+.dash .live-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 2px;
+    border-radius: 50%;
+    background: #1f9d63;
+    vertical-align: 1px;
+    animation: live-blink 1.6s ease-in-out infinite;
+}
+body.dash-dark .dash .live-dot,
+body.dash-holo .dash .live-dot {
+    background: #4dff9a;
+    box-shadow: 0 0 8px #4dff9a;
+}
+@keyframes live-blink {
+    50% {
+        opacity: 0.25;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .dash .live-dot {
+        animation: none;
+    }
+}

@@ -89,7 +89,7 @@ const widthOf = (id) => `${widths.value[u.value.zones.findIndex((z) => z.id === 
 </script>
 
 <template>
-    <Modal title="สถิติระบบ LibRoom" :width="`max-w-6xl usage-modal${holo ? ' holo' : ''}`" @close="emit('close')">
+    <Modal exportable title="สถิติระบบ LibRoom" :width="`max-w-6xl usage-modal${holo ? ' holo' : ''}`" @close="emit('close')">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <p><b>สถิติการเข้าใช้งาน · {{ period === 'month' ? u.monthText : u.yearText }}</b> <span class="text-muted">· หน่วย: {{ u.unit }}</span></p>
             <div class="flex flex-wrap items-center gap-2">

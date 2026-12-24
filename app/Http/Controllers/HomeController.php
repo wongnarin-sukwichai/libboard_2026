@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Support\ComLibStats;
 use App\Support\DashboardData;
+use App\Support\GateStats;
 use App\Support\LibRoomStats;
 use App\Support\Pins;
 use Carbon\CarbonImmutable;
@@ -37,25 +38,30 @@ class HomeController extends Controller
     {
         LibRoomStats::refreshIfStale();
         ComLibStats::refreshIfStale();
+        GateStats::refreshIfStale();
 
         return response()->json(DashboardData::current())->header('Cache-Control', 'no-store');
     }
 
     /**
-     * หน้าต่างสถิติดูย้อนหลัง (ผู้ใช้ตกลง 2026-12-23): GET /data/history/{libroom|comlib}?month=Y-m
-     * เลือกได้เฉพาะ 2 เดือนก่อนหน้า (เดือนนี้ใช้ข้อมูลใน /data/dashboard) · LibRoom ดูปีก่อนได้ด้วย = ธันวาคมของปีก่อน
+     * หน้าต่างสถิติดูย้อนหลัง (ผู้ใช้ตกลง 2026-12-23): GET /data/history/{libroom|comlib|gate}?month=Y-m
+     * เลือกได้เฉพาะ 2 เดือนก่อนหน้า (เดือนนี้ใช้ข้อมูลใน /data/dashboard) · LibRoom และประตูดูปีก่อนได้ด้วย = ธันวาคมของปีก่อน
      */
     public function history(Request $request, string $source): JsonResponse
     {
         $now = CarbonImmutable::now()->startOfMonth();
         $allowed = [$now->subMonthNoOverflow()->format('Y-m'), $now->subMonthsNoOverflow(2)->format('Y-m')];
-        if ($source === 'libroom') {
+        if ($source === 'libroom' || $source === 'gate') {
             $allowed[] = $now->subYear()->format('Y').'-12';
         }
         $month = (string) $request->query('month');
         abort_unless(in_array($month, $allowed, true), 422, 'เลือกได้เฉพาะช่วงที่กำหนด');
 
-        $data = $source === 'libroom' ? LibRoomStats::history($month) : ComLibStats::history($month);
+        $data = match ($source) {
+            'libroom' => LibRoomStats::history($month),
+            'gate' => GateStats::history($month),
+            default => ComLibStats::history($month),
+        };
         abort_unless($data, 503, 'ดึงข้อมูลย้อนหลังไม่สำเร็จ กรุณาลองใหม่ภายหลัง');
 
         return response()->json($data);

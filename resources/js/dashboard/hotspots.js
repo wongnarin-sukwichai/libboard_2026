@@ -2,14 +2,19 @@
 // ทุกฟังก์ชันรับ D = ข้อมูลจาก server (App\Support\DashboardData) · เพิ่มจุดใหม่: เพิ่ม key ที่นี่ + KC (สี)
 // + ตำแหน่ง/วัตถุใน buildingScene.js (own(..., key)) + routePts() ถ้าต้องการเส้นนำทาง
 
+import { styleOf } from '@/dashboard/locationStyle';
+
 export const fmt = (v, d = 0) => Number(v).toLocaleString('th-TH', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const HOURS = ['08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20'];
 export const nowIdx = () => Math.max(0, Math.min(12, new Date().getHours() - 8));
 
-const peakHour = (arr) => {
-    const i = arr.indexOf(Math.max(...arr));
-    return { hour: `${HOURS[i]}:00`, value: arr[i] };
-};
+/**
+ * ระบบประตู: ชุดข้อมูลแยกอาคารสำหรับกราฟ · key = 'daily' (รายวันของเดือน) | 'monthly' (รายเดือนของปี)
+ * สีอาคารเดียวกับหน้าต่าง LibRoom (locationStyle.js: A / B / MSU SPACE) · พื้นขาวใช้ color · การ์ดสีเข้ม/โฮโลแกรมใช้ holo
+ */
+export const gateSeries = (G, key, theme = 'light') =>
+    G.gates.map((g, i) => ({ label: g.title, short: g.short, color: styleOf({ id: g.loc })[theme === 'light' ? 'color' : 'holo'], data: G[key][i] }));
+
 /** "1–21 ธ.ค." ช่วงของยอดเดือนนี้ */
 export const monthRange = () => {
     const d = new Date();
@@ -33,7 +38,8 @@ export const KC = { gate: '#38d6ff', counter: '#ffd34d', secretary: '#ff9a6b', i
  * tiles(D)  → [[ชื่อ, ค่า, หน่วย, หมายเหตุสีเขียว]]
  * chart     → [หัวข้อ, (D) => ค่ารายชั่วโมง 13 ช่อง, หน่วยใน tooltip]
  * extra(D)  → บล็อกเพิ่มเติม: {type:'bars', title, rows:[[ชื่อ,ค่า]], unit} | {type:'list', title, items:[[ซ้าย,ขวา]]}
- * acts      → ปุ่มท้ายแผง: ข้อความ (ยังไม่มีระบบจริง กดแล้วขึ้น toast) | {label, icon, open:'usage'|'computers', need} เปิดหน้าต่างสถิติ (need = key ข้อมูลที่ต้องมี ค่าเริ่มต้น usage) | {label, href} ลิงก์ตัวเล็กเปิดแท็บใหม่
+ * pulse     → กราฟชีพจร (2A) · daily → กราฟรายวันของเดือนนี้แยกอาคาร (2A) · ไม่ต้องมี chart ถ้าใช้สองอย่างนี้
+ * acts      → ปุ่มท้ายแผง: ข้อความ (ยังไม่มีระบบจริง กดแล้วขึ้น toast) | {label, icon, open:'usage'|'computers'|'gate', need} เปิดหน้าต่างสถิติ (need = key ข้อมูลที่ต้องมี ค่าเริ่มต้น usage) | {label, href} ลิงก์ตัวเล็กเปิดแท็บใหม่
  * sub       → ข้อความ (ใช้ใน tooltip บนโมเดลด้วย) · subOf(D) → ข้อความที่มีตัวเลข แสดงในแผงแทน sub · source → ชื่อระบบในข้อความ "ยังไม่มีข้อมูลจาก…" (จุดที่มี top, ค่าเริ่มต้น ระบบ LibRoom)
  * locked    → URL ตรวจ PIN: กดจุดนี้แล้วเปิด modal แป้นตัวเลข (Components/PinModal.vue) ก่อน ถูกแล้วจึงเปิดแผง
  * tabs      → แท็บในแผง [{key, label, empty}] (2C: สองงานจากสำนักงานเดียวกัน) · empty = แท็บนั้นยังไม่มีข้อมูล
@@ -56,23 +62,22 @@ const libroomRooms = (d) => {
 };
 
 export const HS = {
+    // 2A = ระบบประตู (ผู้ใช้ตกลง 2026-12-24): ยอดเข้ารวม 3 อาคาร (รวม MSU Space) · เข้าใช้พื้นที่วันนี้แยกอาคาร · ชีพจร
+    // ไม่มีรายชั่วโมง / ประเภทผู้ใช้ / "อยู่ในอาคารตอนนี้" (ระบบประตูไม่ส่ง และอาคารเอแทบไม่มีขาออก)
     gate: {
         n: '2A', floor: 2, uv: [0.593, 0.595],
         title: 'ประตูทางเข้า–ออก', sub: 'ชั้น 2 · ระบบประตูอัตโนมัติ',
-        img: '/img/dashboard/floor2/b-gate-2.jpg', empty: true, // ยังเป็นข้อมูลจำลอง (ผู้ใช้สั่ง 2026-12-23) · มีข้อมูลจริงแล้วเอา empty ออก
-        tiles: (D) => {
-            const p = peakHour(D.gate.hourly);
-            return [
-                ['เข้าวันนี้', fmt(D.gate.in_today), 'คน', `+${D.gate.vs_yesterday_pct}% จากเมื่อวาน`],
-                ['เข้าเดือนนี้', fmt(D.gate.in_month), 'คน', monthRange()],
-                ['ช่วงหนาแน่นสุด', p.hour, '', `${fmt(p.value)} คน/ชม.`],
-            ];
-        },
-        chart: ['ผู้เข้าใช้ต่อชั่วโมง (คน)', (D) => D.gate.hourly, ' คน'],
-        extra: (D) => [
-            { type: 'bars', title: 'ประเภทผู้ใช้วันนี้', rows: Object.entries(D.gate.by_type), unit: 'คน' },
+        img: '/img/dashboard/floor2/b-gate-2.jpg',
+        source: 'ระบบประตู',
+        tiles: (D) => [
+            ['เข้าวันนี้', D.gate.in_today, 'คน', `เมื่อวาน ${fmt(D.gate.yesterday)} คน`],
+            ['เข้าเดือนนี้', D.gate.in_month, 'คน', monthRange()],
         ],
-        acts: ['ดูสถิติย้อนหลัง', 'ส่งออก CSV'],
+        top: (D) => ({ title: 'เข้าใช้พื้นที่วันนี้ แยกอาคาร', unit: 'คน', rows: D.gate.gates.map((g, i) => [g.short, D.gate.today[i], g.title]) }),
+        pulse: true, // กราฟชีพจร 60 นาทีล่าสุด (PulseLine.vue) · แสดงเฉพาะที่นี่ ไม่มีแถบใต้ KPI (ผู้ใช้สั่ง 2026-12-24)
+        // ไม่มีกราฟรายวันในแผง (ผู้ใช้สั่งเอาออก 2026-12-24) ดูได้ในหน้าต่าง "ดูสถิติผู้เข้าใช้"
+        extra: () => [],
+        acts: [{ label: 'ดูสถิติผู้เข้าใช้', icon: 'chart', open: 'gate', need: 'gate' }],
     },
     counter: {
         n: '2B', floor: 2, uv: [0.6, 0.47],
@@ -190,10 +195,26 @@ export const HS = {
 
 /** แถบ KPI บนสุด [key ของจุด, ชื่อ, ค่า, คำอธิบาย (HTML สั้น)] */
 export const kpis = (D) => [
-    ['gate', 'ผู้เข้าใช้วันนี้', fmt(D.gate.in_today), `<span class="up">+${D.gate.vs_yesterday_pct}%</span> จากเมื่อวาน`],
-    ['gate', 'ผู้เข้าใช้เดือนนี้', fmt(D.gate.in_month), `คน · ${monthRange()}`],
+    ['gate', 'ผู้เข้าใช้วันนี้', D.gate ? fmt(D.gate.in_today) : '–', D.gate ? `เมื่อวาน ${fmt(D.gate.yesterday)} คน` : 'ระบบประตู'],
+    ['gate', 'ผู้เข้าใช้เดือนนี้', D.gate ? fmt(D.gate.in_month) : '–', `คน · ${monthRange()}`],
     ['counter', 'ยืม–คืนวันนี้', fmt(D.circulation.borrow + D.circulation.return), `ยืม ${D.circulation.borrow} · คืน ${D.circulation.return}`],
     ['booths', 'ห้องย่อยชั้น 3', D.booths ? fmt(D.booths.bookings_today) : '–', 'การจองวันนี้'],
     ['rooms', 'ห้องเรียนรู้', D.rooms ? fmt(D.rooms.bookings_today) : '–', 'การจองวันนี้'],
     ['lab', 'คอมพิวเตอร์ห้องอบรม', `${D.lab.in_use}/${D.lab.pcs}`, 'เครื่องที่ใช้อยู่'],
 ];
+
+/** ชีพจร "สแกนเข้าใช้บริการ" (ระบบประตู): คนเข้าในชั่วโมงล่าสุด + ข้อความเมื่อยังไม่มีจังหวะให้ดู */
+export const pulseSum = (G) => G.pulse.reduce((a, p) => a + p[1], 0);
+export const pulseNote = (G) => {
+    if (!G.every) return 'ตั้งรอบดึงอัตโนมัติในหลังบ้านก่อน จึงจะเห็นชีพจร';
+    if (G.stale) return 'ตอนนี้ติดต่อระบบประตูไม่ได้ แสดงค่าล่าสุด';
+    if (!G.pulse.length) return 'กำลังเก็บจังหวะ… เส้นจะขยับทุกครั้งที่ได้ข้อมูลใหม่';
+    return null;
+};
+/** แถบละอาคาร สีเดียวกับกราฟอาคารอื่น ๆ (locationStyle.js) */
+export const pulseLanes = (G, theme) => gateSeries(G, 'daily', theme).map((s) => ({ label: s.short, color: s.color }));
+/** รอบที่สแกนเข้ามากที่สุดในชั่วโมงล่าสุด { time: "10:42", n } · null = ยังไม่มีคนเข้า */
+export const pulsePeak = (G) => {
+    const top = G.pulse.reduce((a, p) => (p[1] > (a?.[1] ?? 0) ? p : a), null);
+    return top ? { time: new Date(top[0] * 1000).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false }), n: top[1] } : null;
+};

@@ -5,7 +5,7 @@ namespace App\Support;
 /**
  * ข้อมูลของหน้าแดชบอร์ด (โครง JSON เดียวกับ DATA ในต้นแบบ ref/msu-library-dashboard)
  *
- * ข้อมูลจริง: แผง 3A/3B/4B + modal สถิติ มาจาก LibRoomStats (LibRoom) · 3C + หน้าต่างสถิติคอมพิวเตอร์ มาจาก ComLibStats · ที่เหลือยังเป็น **ข้อมูลจำลอง** — เมื่อมี API จริงของแต่ละระบบ ให้แทนที่เมธอดย่อย (gate, circulation, ...)
+ * ข้อมูลจริง: แผง 3A/3B/4B + modal สถิติ มาจาก LibRoomStats (LibRoom) · 3C + หน้าต่างสถิติคอมพิวเตอร์ มาจาก ComLibStats · 2A/KPI ผู้เข้าใช้/ชีพจร มาจาก GateStats (ระบบประตู) · ที่เหลือยังเป็น **ข้อมูลจำลอง** — เมื่อมี API จริงของแต่ละระบบ ให้แทนที่เมธอดย่อย (gate, circulation, ...)
  * ด้วยการเรียก API/ฐานข้อมูลจริง โดยคืนโครงเดิม หน้าเว็บไม่ต้องแก้
  * ค่ารายชั่วโมงคือช่วง 08:00–20:00 รวม 13 ช่อง
  */
@@ -17,9 +17,9 @@ class DashboardData
         $libroom = LibRoomStats::dashboard(); // ข้อมูลจริง · null = ยังดึงไม่ได้
 
         return [
-            'mock' => true, // ยกเว้น booths, nap, rooms, usage (LibRoom) และ complab (ComLib)
+            'mock' => true, // ยกเว้น gate (ระบบประตู), booths, nap, rooms, usage (LibRoom) และ complab (ComLib)
             'updated_at' => now()->toIso8601String(),
-            'gate' => self::gate(),
+            'gate' => GateStats::dashboard(), // ข้อมูลจริง (ระบบประตู) · null = ยังดึงไม่ได้
             'circulation' => self::circulation(),
             'booths' => $libroom['booths'] ?? null,
             'nap' => $libroom['nap'] ?? null,
@@ -28,19 +28,6 @@ class DashboardData
             'rooms' => $libroom['rooms'] ?? null,
             'usage' => $libroom['usage'] ?? null,
             'lab' => self::lab(),
-        ];
-    }
-
-    /** ประตูทางเข้า–ออก · ต่อไป: GET /api/gate/summary?date=today */
-    public static function gate(): array
-    {
-        return [
-            'in_today' => 1284,
-            'in_month' => 21480, // วันที่ 1 ถึงวันนี้ · ไม่มียอด "อยู่ในอาคารตอนนี้" / รายชั้น เพราะดึงจริงไม่ได้ (ผู้ใช้สรุป 2026-12-21)
-            'out_today' => 1006,
-            'vs_yesterday_pct' => 8,
-            'hourly' => [42, 118, 96, 88, 104, 132, 168, 150, 121, 98, 76, 54, 37],
-            'by_type' => ['นิสิต' => 1046, 'บุคลากร' => 148, 'บุคคลภายนอก' => 90],
         ];
     }
 

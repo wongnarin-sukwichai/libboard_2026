@@ -9,12 +9,14 @@ import StatsPanel from '@/dashboard/StatsPanel.vue';
 import UsageModal from '@/dashboard/UsageModal.vue';
 import ComputerModal from '@/dashboard/ComputerModal.vue';
 import PersonnelModal from '@/dashboard/PersonnelModal.vue';
+import GateModal from '@/dashboard/GateModal.vue';
 import { usePersonnel } from '@/dashboard/usePersonnel';
+import { exportState } from '@/composables/exportState';
 import { createBuildingScene, FONT } from '@/dashboard/buildingScene';
 import { HS, KC, kpis } from '@/dashboard/hotspots';
 
 // หน้าแรกสาธารณะ: แดชบอร์ดโมเดลอาคาร 3D (ต้นแบบ ref/msu-library-dashboard)
-// ข้อมูลมาจาก App\Support\DashboardData (LibRoom = จริง ที่เหลือจำลอง) ดึงซ้ำทุก pollSeconds วินาที
+// ข้อมูลมาจาก App\Support\DashboardData (ระบบประตู / LibRoom / คอมพิวเตอร์ = จริง ที่เหลือจำลอง) ดึงซ้ำทุก pollSeconds วินาที
 // โหมด: การ์ดสีเข้ม / โฮโลแกรม (จำไว้ใน localStorage) · Kiosk (#kiosk ท้าย URL, ไม่มีการใช้งาน 90 วิ กลับหน้าแรก)
 const props = defineProps({
     dashboard: { type: Object, required: true },
@@ -30,6 +32,7 @@ const tab = ref(null); // แท็บในแผงของจุดที่
 const usageOpen = ref(false); // หน้าต่างสถิติระบบ LibRoom (ปุ่มในแผง 3A/3B/4B)
 const computersOpen = ref(false); // หน้าต่างสถิติคอมพิวเตอร์ (ปุ่มในแผง 3C)
 const personnelOpen = ref(false); // หน้าต่างสถิติงานบุคคล (ปุ่มในแท็บ "บุคคล" ของ 2C)
+const gateOpen = ref(false); // หน้าต่างสถิติผู้เข้าใช้ (ปุ่มในแผง 2A)
 const secOpen = ref(props.secretaryOpen); // PIN เลขานุการ: ใส่ครั้งเดียวจำจนปิดเบราว์เซอร์ (ผู้ใช้ตกลง 2026-12-23)
 const holo = ref(false);
 const dark = ref(false);
@@ -119,6 +122,7 @@ function reset() {
     usageOpen.value = false;
     computersOpen.value = false;
     personnelOpen.value = false;
+    gateOpen.value = false;
     select(null);
     setFloor('all');
 }
@@ -159,7 +163,7 @@ function setHolo(on) {
     nextTick(measure);
 }
 const toggleDark = () => (setDark(!dark.value), save('libdash-dark', dark.value));
-const toggleHolo = () => (setHolo(!holo.value), save('libdash-holo', holo.value));
+const toggleHolo = () => setHolo(!holo.value);
 function toggleSpin() {
     spin.value = !spin.value;
     scene?.setAutoRotate(spin.value);
@@ -167,7 +171,7 @@ function toggleSpin() {
 
 /* ---------- Kiosk ---------- */
 // เปิด modal แล้วโมเดลหยุดหมุน ปิดแล้วหมุนต่อเอง (ผู้ใช้ขอ 2026-12-21)
-watch(() => usageOpen.value || computersOpen.value || personnelOpen.value || !!pin.value, (open) => scene?.holdRotate(open));
+watch(() => usageOpen.value || computersOpen.value || personnelOpen.value || gateOpen.value || !!pin.value, (open) => scene?.holdRotate(open));
 let idleTimer = null;
 function idle() {
     clearTimeout(idleTimer);
@@ -223,8 +227,8 @@ let headerRO = null;
 onMounted(async () => {
     document.body.classList.add('dash-body');
     setDark(load('libdash-dark'));
-    // ค่าเริ่มต้น: โฮโลแกรมเปิด (ถ้าผู้ใช้เคยปิดไว้ จำค่าใน localStorage) · หมุนอัตโนมัติเปิดทุกครั้งที่เข้าหน้า (ผู้ใช้ตั้ง 2026-12-17)
-    if (load('libdash-holo', true)) setHolo(true);
+    // ค่าเริ่มต้น (ผู้ใช้ตั้ง 2026-12-24): เข้าหน้าแล้วเป็นโฮโลแกรมทุกครั้ง (ไม่จำค่าที่เคยปิด) · ไม่หมุนอัตโนมัติ (กดปุ่ม "หมุน" เอง · kiosk ว่าง 90 วิยังหมุนเอง)
+    setHolo(true);
     setKiosk(window.location.hash === '#kiosk');
     window.addEventListener('hashchange', onHash);
     ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, idle, { passive: true }));
@@ -248,8 +252,8 @@ onMounted(async () => {
         getKpiHeight: () => kpisEl.value?.offsetHeight ?? 130,
     });
     if (holo.value) scene.setHolo(true);
-    spin.value = true;
-    scene.setAutoRotate(true);
+    spin.value = false;
+    scene.setAutoRotate(false);
     ready.value = true;
 
     pollTimer = setInterval(refresh, props.pollSeconds * 1000);
@@ -271,9 +275,10 @@ onBeforeUnmount(() => {
     <Head title="หน้าแรก" />
     <PinModal v-if="pin" :title="pin.title" :sub="pin.sub" :action="pin.action" @success="onPin" @close="pin = null" />
 
-    <UsageModal :holo="holo" v-if="usageOpen && data.usage" :usage="data.usage" @close="usageOpen = false" />
-    <ComputerModal :holo="holo" v-if="computersOpen && data.complab" :current="data.complab" @close="computersOpen = false" />
+    <UsageModal :holo="holo && !exportState.busy" v-if="usageOpen && data.usage" :usage="data.usage" @close="usageOpen = false" />
+    <ComputerModal :holo="holo && !exportState.busy" v-if="computersOpen && data.complab" :current="data.complab" @close="computersOpen = false" />
     <PersonnelModal :holo="holo" v-if="personnelOpen && personnel.state.stats" :current="personnel.state.stats" @close="personnelOpen = false" />
+    <GateModal :holo="holo && !exportState.busy" v-if="gateOpen && data.gate" :current="data.gate" @close="gateOpen = false" />
 
     <!-- ปุ่มบนแถบหัว (ใน PublicLayout) -->
     <Teleport defer to="#header-tools">
@@ -330,7 +335,7 @@ onBeforeUnmount(() => {
 
             <aside ref="panelEl" class="panel" aria-live="polite" :style="{ '--c': sel ? KC[sel] : '#38d6ff' }">
                 <Transition name="fade" mode="out-in">
-                    <StatsPanel :key="sel ?? 'overview'" :sel="sel" :data="data" :theme="theme" :tab="tab" @tab="tab = $event" @select="select" @action="onAction" @usage="usageOpen = true" @computers="computersOpen = true" :personnel="personnel.state" @personnel="personnelOpen = true" />
+                    <StatsPanel :key="sel ?? 'overview'" :sel="sel" :data="data" :theme="theme" :tab="tab" @tab="tab = $event" @select="select" @action="onAction" @usage="usageOpen = true" @computers="computersOpen = true" @gate="gateOpen = true" :personnel="personnel.state" @personnel="personnelOpen = true" />
                 </Transition>
             </aside>
         </main>

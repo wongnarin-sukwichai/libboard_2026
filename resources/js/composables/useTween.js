@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { exportState } from '@/composables/exportState';
 
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;
@@ -27,7 +28,7 @@ export function useTweenedList(source, duration = 900, active = ref(true)) {
     };
     watch([source, active], animate, { immediate: true });
     onBeforeUnmount(() => cancelAnimationFrame(frame));
-    return shown;
+    return computed(() => (exportState.busy ? source() : shown.value)); // สร้างรูป = ค่าสุดท้ายทันที
 }
 
 export function useTweened(source, duration, active) {

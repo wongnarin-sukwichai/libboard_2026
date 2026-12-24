@@ -98,12 +98,12 @@ class ConnectionTest extends TestCase
     public function test_interval_per_source_and_manual_mode(): void
     {
         Http::fake(['env.test/*' => Http::response(ComLibStatsTest::payload())]);
-        $this->assertSame(10, Sources::interval('comlib')); // ยังไม่เลือก = 10 นาที
+        $this->assertSame(600, Sources::interval('comlib')); // ยังไม่เลือก = 10 นาที
 
-        $this->actingAs($this->admin)->put('/admin/connections/comlib/interval', ['minutes' => 7])->assertSessionHasErrors('minutes');
-        $this->actingAs($this->admin)->put('/admin/connections/comlib/interval', ['minutes' => 0])->assertSessionHas('success');
+        $this->actingAs($this->admin)->put('/admin/connections/comlib/interval', ['seconds' => 10])->assertSessionHasErrors('seconds'); // 10 วิ เฉพาะระบบประตู
+        $this->actingAs($this->admin)->put('/admin/connections/comlib/interval', ['seconds' => 0])->assertSessionHas('success');
         $this->assertSame(0, Sources::interval('comlib'));
-        $this->assertSame(10, Sources::interval('libroom'));
+        $this->assertSame(600, Sources::interval('libroom'));
 
         // ดึงเมื่อกดปุ่มเท่านั้น: เปิดหน้าแรกไม่ดึง
         $this->unlockHome()->getJson('/data/dashboard')->assertOk()->assertJsonPath('complab', null);
@@ -114,7 +114,7 @@ class ConnectionTest extends TestCase
         Http::assertSentCount(1);
 
         // ตั้ง 1 นาที: ผ่านไป 2 นาทีแล้วเปิดหน้าแรก = ดึงใหม่
-        $this->actingAs($this->admin)->put('/admin/connections/comlib/interval', ['minutes' => 1]);
+        $this->actingAs($this->admin)->put('/admin/connections/comlib/interval', ['seconds' => 60]);
         $this->travel(2)->minutes();
         $this->unlockHome()->getJson('/data/dashboard')->assertOk();
         Http::assertSentCount(2);
@@ -136,6 +136,6 @@ class ConnectionTest extends TestCase
 
     public function test_staff_cannot_change_interval(): void
     {
-        $this->actingAs(User::factory()->create())->put('/admin/connections/comlib/interval', ['minutes' => 0])->assertForbidden();
+        $this->actingAs(User::factory()->create())->put('/admin/connections/comlib/interval', ['seconds' => 0])->assertForbidden();
     }
 }

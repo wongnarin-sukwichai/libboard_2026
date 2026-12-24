@@ -194,3 +194,8 @@
         transform: none;
     }
 }
+
+/* ส่งออกรูป (useExportImage.js): บรรทัดท้ายรูปแสดงเฉพาะตอนสร้างรูป · ปุ่มส่งออกซ่อนในโหมด kiosk */
+.export-only { display: none; }
+body.exporting .export-only { display: block; }
+body.dash-kiosk .modal-export { display: none; }

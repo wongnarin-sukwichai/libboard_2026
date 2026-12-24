@@ -33,7 +33,7 @@ const asOf = computed(() => new Date(c.value.fetchedAt).toLocaleString('th-TH', 
 </script>
 
 <template>
-    <Modal title="สถิติคอมพิวเตอร์" :width="`max-w-6xl usage-modal comp-modal${holo ? ' holo' : ''}`" @close="emit('close')">
+    <Modal exportable title="สถิติคอมพิวเตอร์" :width="`max-w-6xl usage-modal comp-modal${holo ? ' holo' : ''}`" @close="emit('close')">
         <section class="box head">
             <div class="min-w-0">
                 <p class="eyebrow">Monthly snapshot</p>
