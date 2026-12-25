@@ -176,7 +176,7 @@ export const HS = {
     lab: {
         n: '4A', floor: 4, uv: [0.415, 0.678],
         title: 'ห้องอบรมคอมพิวเตอร์ A412', sub: 'ชั้น 4 · ระบบจัดการเครื่องและตารางอบรม',
-        img: '/img/dashboard/floor4/f-a407-2.jpg', empty: true, // ยังเป็นข้อมูลจำลอง
+        img: '/img/dashboard/floor4/c-a412-2.jpg', empty: true, // ยังเป็นข้อมูลจำลอง
         tiles: (D) => [
             ['เครื่องใช้งานอยู่', D.lab.in_use, `/ ${D.lab.pcs}`, ''],
             ['ผู้เข้าอบรมวันนี้', D.lab.trainees_today, 'คน', ''],
