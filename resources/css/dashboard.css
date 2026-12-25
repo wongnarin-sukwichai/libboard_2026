@@ -551,9 +551,14 @@ body.dash-kiosk .dash .fnav button {
     border-radius: 10px;
     font-size: 14px;
 }
+.dash .list li span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
 .dash .list li span:last-child {
     color: var(--mute);
     white-space: nowrap;
+    flex: none;
 }
 .dash .acts {
     display: flex;

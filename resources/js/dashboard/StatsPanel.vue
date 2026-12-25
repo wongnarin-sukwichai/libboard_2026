@@ -19,7 +19,7 @@ const props = defineProps({
     tab: { type: String, default: null }, // แท็บที่เลือก (เฉพาะจุดที่มี HS.tabs เช่น 2C)
     personnel: { type: Object, default: null }, // แท็บ "บุคคล" ของ 2C: { loaded, stats, error } จาก usePersonnel (หลัง PIN เท่านั้น)
 });
-const emit = defineEmits(['select', 'tab', 'action', 'usage', 'computers', 'personnel', 'gate']);
+const emit = defineEmits(['select', 'tab', 'action', 'usage', 'computers', 'personnel', 'gate', 'training']);
 
 // ระบบประตู (2A + ภาพรวม): กราฟรายวันของเดือนนี้แยกอาคาร · แท่งที่เน้น = วันนี้
 const daily = computed(() => (props.data.gate ? gateSeries(props.data.gate, 'daily', props.theme) : []));

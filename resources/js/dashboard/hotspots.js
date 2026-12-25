@@ -32,14 +32,14 @@ const LIBROOM_ACTS = [
 ];
 
 /** สีประจำจุด (โหมดโฮโลแกรม) */
-export const KC = { gate: '#38d6ff', counter: '#ffd34d', secretary: '#ff9a6b', isan: '#ff6bc1', hall: '#7cf2ff', booths: '#4dff9a', nap: '#c6f06b', carrels: '#ffb86b', complab: '#5ee0c8', rooms: '#8c9bff', lab: '#d08bff', a410: '#ff8f8f' };
+export const KC = { gate: '#38d6ff', counter: '#ffd34d', secretary: '#ff9a6b', isan: '#ff6bc1', hall: '#7cf2ff', booths: '#4dff9a', nap: '#c6f06b', carrels: '#ffb86b', complab: '#5ee0c8', rooms: '#8c9bff', lab: '#d08bff', a410: '#ff8f8f', a407: '#f4f07a' };
 
 /**
  * tiles(D)  → [[ชื่อ, ค่า, หน่วย, หมายเหตุสีเขียว]]
  * chart     → [หัวข้อ, (D) => ค่ารายชั่วโมง 13 ช่อง, หน่วยใน tooltip]
  * extra(D)  → บล็อกเพิ่มเติม: {type:'bars', title, rows:[[ชื่อ,ค่า]], unit} | {type:'list', title, items:[[ซ้าย,ขวา]]}
  * pulse     → กราฟชีพจร (2A) · daily → กราฟรายวันของเดือนนี้แยกอาคาร (2A) · ไม่ต้องมี chart ถ้าใช้สองอย่างนี้
- * acts      → ปุ่มท้ายแผง: ข้อความ (ยังไม่มีระบบจริง กดแล้วขึ้น toast) | {label, icon, open:'usage'|'computers'|'gate', need} เปิดหน้าต่างสถิติ (need = key ข้อมูลที่ต้องมี ค่าเริ่มต้น usage) | {label, href} ลิงก์ตัวเล็กเปิดแท็บใหม่
+ * acts      → ปุ่มท้ายแผง: ข้อความ (ยังไม่มีระบบจริง กดแล้วขึ้น toast) | {label, icon, open:'usage'|'computers'|'gate'|'training', need} เปิดหน้าต่างสถิติ (need = key ข้อมูลที่ต้องมี ค่าเริ่มต้น usage) | {label, href} ลิงก์ตัวเล็กเปิดแท็บใหม่
  * sub       → ข้อความ (ใช้ใน tooltip บนโมเดลด้วย) · subOf(D) → ข้อความที่มีตัวเลข แสดงในแผงแทน sub · source → ชื่อระบบในข้อความ "ยังไม่มีข้อมูลจาก…" (จุดที่มี top, ค่าเริ่มต้น ระบบ LibRoom)
  * locked    → URL ตรวจ PIN: กดจุดนี้แล้วเปิด modal แป้นตัวเลข (Components/PinModal.vue) ก่อน ถูกแล้วจึงเปิดแผง
  * tabs      → แท็บในแผง [{key, label, empty}] (2C: สองงานจากสำนักงานเดียวกัน) · empty = แท็บนั้นยังไม่มีข้อมูล
@@ -48,7 +48,7 @@ export const KC = { gate: '#38d6ff', counter: '#ffd34d', secretary: '#ff9a6b', i
  * ป้ายหมุด n = ชั้น + ตัวอักษรเรียงตามจุดที่กดได้ (2A, 2B, 2C…) — ไม่ใช่ตัวอักษรในผังที่ผู้ใช้ส่งมา
  * เทียบผังชั้น 2 (resources/plans/floor2.png): จุด B = 2A ประตู · E = 2B เคาน์เตอร์ · G = 2C เลขานุการ · H = 2D ศูนย์อีสานฯ · C โถงกลาง = 2E
  * เทียบผังชั้น 3 (resources/plans/floor3.png): จุด B (ROOM 03–07) + C (ROOM 01–02) = 3A ห้องย่อย · D = 3B Nap Zone · F = 3C (ห้องคอมพิวเตอร์ → แผงแสดงสถิติคอมพิวเตอร์ทุกโซน)
- * เทียบผังชั้น 4 (resources/plans/floor4.png): D ห้องอบรมคอมพิวเตอร์ A412 = 4A · B/C ห้องเรียนรู้ A·B·C (21 ห้อง) = 4B · จุด A ห้องอ่านเดี่ยวหน้าห้องเรียนรู้ = 4C (ผู้ใช้สลับ 4A↔4C) · E ห้อง A410 = 4D
+ * เทียบผังชั้น 4 (resources/plans/floor4.png): D ห้องอบรมคอมพิวเตอร์ A412 = 4A · B/C ห้องเรียนรู้ A·B·C (21 ห้อง) = 4B · จุด A ห้องอ่านเดี่ยวหน้าห้องเรียนรู้ = 4C (ผู้ใช้สลับ 4A↔4C) · E ห้อง A410 = 4D · F ห้อง A407 International House = 4E
  */
 // แผง 3A/3B/4B โครงเดียวกัน (ผู้ใช้ตกลง 2026-12-21): ผู้ใช้เดือนนี้ + การจองวันนี้ → แยกตามห้อง → ช่วงเวลาที่คนใช้มากที่สุด
 const libroomTiles = (d) => [
@@ -176,7 +176,7 @@ export const HS = {
     lab: {
         n: '4A', floor: 4, uv: [0.415, 0.678],
         title: 'ห้องอบรมคอมพิวเตอร์ A412', sub: 'ชั้น 4 · ระบบจัดการเครื่องและตารางอบรม',
-        img: '/img/dashboard/floor4/c-a412.jpg', empty: true, // ยังเป็นข้อมูลจำลอง
+        img: '/img/dashboard/floor4/f-a407-2.jpg', empty: true, // ยังเป็นข้อมูลจำลอง
         tiles: (D) => [
             ['เครื่องใช้งานอยู่', D.lab.in_use, `/ ${D.lab.pcs}`, ''],
             ['ผู้เข้าอบรมวันนี้', D.lab.trainees_today, 'คน', ''],
@@ -188,8 +188,25 @@ export const HS = {
     },
     a410: {
         n: '4D', floor: 4, uv: [0.7, 0.352],
-        title: 'ห้องอบรมคอมพิวเตอร์ A410', sub: 'ชั้น 4',
-        img: '/img/dashboard/floor4/e-a410.jpg', empty: true,
+        title: 'ห้องอบรมคอมพิวเตอร์ A410 · สถิติ E-TRAINING', sub: 'ชั้น 4 · ระบบอบรมออนไลน์ E-TRAINING',
+        img: '/img/dashboard/floor4/e-a410-2.jpg',
+        source: 'ระบบ E-TRAINING',
+        // ยอดสะสมทั้งระบบ (API ไม่แยกเดือน/ห้อง · ผู้ใช้ตกลง 2026-12-25)
+        tiles: (D) => [
+            ['ผู้เข้าอบรมทั้งหมด', D.a410.learners, 'คน', `${fmt(D.a410.faculties.length)} คณะ/หน่วยงาน`],
+            ['การลงทะเบียนเรียน', D.a410.enrollments.total, 'ครั้ง', `เรียนจบ ${fmt(D.a410.enrollments.rate, 1)}%`],
+        ],
+        top: (D) => ({ title: 'การลงทะเบียนแยกตามหมวดหมู่ (ครั้ง)', unit: '', rows: D.a410.categories.map((c) => [c.name.replace(/^AI For /i, ''), c.count, c.name]) }),
+        extra: (D) => [
+            { type: 'list', title: 'ผลการเรียน', items: [['อัตราผ่านแบบทดสอบ', `${fmt(D.a410.quiz.rate, 1)}%`], ['หลักสูตรทั้งหมด', `${fmt(D.a410.courses)} หลักสูตร`]] },
+            { type: 'list', title: 'หลักสูตรยอดนิยม', items: D.a410.popular.slice(0, 3).map((c, i) => [`${i + 1}. ${c.title}`, `${fmt(c.count)} ครั้ง`]) },
+        ],
+        acts: [{ label: 'ดูสถิติ E-TRAINING', icon: 'chart', open: 'training', need: 'a410' }],
+    },
+    a407: {
+        n: '4E', floor: 4, uv: [0.882, 0.1],
+        title: 'ห้องอบรมคอมพิวเตอร์ A407', sub: 'ชั้น 4 · International House',
+        img: '/img/dashboard/floor4/f-a407-2.jpg', empty: true,
     },
 };
 

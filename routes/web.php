@@ -60,9 +60,9 @@ Route::middleware('auth')->group(function () {
         Route::put('/pins/{key}', [PinController::class, 'update'])->whereIn('key', ['home', 'secretary']);
         Route::get('/connections', [ConnectionController::class, 'index']);
         Route::middleware('throttle:20,1')->group(function () {
-            Route::put('/connections/{key}', [ConnectionController::class, 'update'])->whereIn('key', ['libroom', 'comlib', 'libwork', 'gate']);
-            Route::post('/connections/{key}/refresh', [ConnectionController::class, 'refresh'])->whereIn('key', ['libroom', 'comlib', 'libwork', 'gate']);
-            Route::put('/connections/{key}/interval', [ConnectionController::class, 'interval'])->whereIn('key', ['libroom', 'comlib', 'libwork', 'gate']);
+            Route::put('/connections/{key}', [ConnectionController::class, 'update'])->whereIn('key', ['libroom', 'comlib', 'libwork', 'gate', 'etraining']);
+            Route::post('/connections/{key}/refresh', [ConnectionController::class, 'refresh'])->whereIn('key', ['libroom', 'comlib', 'libwork', 'gate', 'etraining']);
+            Route::put('/connections/{key}/interval', [ConnectionController::class, 'interval'])->whereIn('key', ['libroom', 'comlib', 'libwork', 'gate', 'etraining']);
             Route::put('/connections/{key}/hours', [ConnectionController::class, 'hours'])->whereIn('key', ['gate']);
         });
     });

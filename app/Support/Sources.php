@@ -55,6 +55,13 @@ class Sources
             'hours' => true, // จำกัดช่วงเวลาดึงได้
             'class' => GateStats::class,
         ],
+        'etraining' => [
+            'label' => 'ระบบ E-TRAINING',
+            'note' => 'หมุด 4D ห้อง A410 และหน้าต่างสถิติ E-TRAINING',
+            'example' => 'https://smartlib.msu.ac.th/etraining',
+            'auth' => 'bearer',
+            'class' => ETrainingStats::class,
+        ],
     ];
 
     /** ตัวเลือกรอบดึงข้อมูลอัตโนมัติ (วินาที) · 0 = ดึงเมื่อกดปุ่มในหลังบ้านเท่านั้น */

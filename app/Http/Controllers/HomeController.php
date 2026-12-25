@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Support\ComLibStats;
 use App\Support\DashboardData;
+use App\Support\ETrainingStats;
 use App\Support\GateStats;
 use App\Support\LibRoomStats;
 use App\Support\Pins;
@@ -39,6 +40,7 @@ class HomeController extends Controller
         LibRoomStats::refreshIfStale();
         ComLibStats::refreshIfStale();
         GateStats::refreshIfStale();
+        ETrainingStats::refreshIfStale();
 
         return response()->json(DashboardData::current())->header('Cache-Control', 'no-store');
     }

@@ -657,7 +657,7 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
         // แถวบน: ห้องมีชัย · ห้องจดหมายเหตุ · ห้องอ้างอิง (G) · ห้องน้ำ 2 · ห้องนานาชาติ International House (F)
         roomUV(g, y, 0.261, 0.0, 0.392, 0.164, 'ห้องมีชัย'); roomUV(g, y, 0.392, 0.0, 0.518, 0.164, 'ห้องจดหมายเหตุ'); roomUV(g, y, 0.518, 0.0, 0.661, 0.164, 'ห้องอ้างอิง');
         roomUV(g, y, 0.661, 0.0, 0.714, 0.082, 'ห้องน้ำ'); roomUV(g, y, 0.714, 0.0, 0.773, 0.082, 'ห้องน้ำ');
-        roomPoly(g, y, [[0.773, 0], [0.992, 0], [0.992, 0.164], [0.773, 0.164]], 'A407', [0.882, 0.152]); // International House ขยายชนขอบอาคาร
+        roomPoly(g, y, [[0.773, 0], [0.992, 0], [0.992, 0.164], [0.773, 0.164]], 'A407', [0.882, 0.152], 'a407'); // International House ขยายชนขอบอาคาร
         roomPoly(g, y, [[0, 0.17], [0.17, 0], [0.261, 0], [0.261, 0.164], [0.2, 0.189], [0.2, 0.234], [0, 0.234]], 'ห้องบุญชนะ', [0.12, 0.17]);
         // ห้องเรียนรู้ C (5 ห้อง: ซ้าย 2 · กลาง 1 · ขวา 2) · B, A (ห้องละ 8: แถวละ 4 มีทางเดินกลาง)
         const rg = new THREE.Group(); g.add(rg);
@@ -772,7 +772,7 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
             [[6.4, 8.2], [14.3, 16.1]].forEach(([s0, s1]) => g.add(prism(bandPoly(s0, s1), [], 0.95, y, grey)));
             labFill(F(0, 0), ax, nx, 6.4, Math.min(depth(0.3), depth(6.1)) - 0.1, 'lab', true);
             labFill(F(16.1, 0), ax, nx, 6.4, Math.min(depth(16.4), depth(22.2)) - 0.1, 'a410', true);
-            { const O = P(0.773, 0.0084); labFill(O, [0, 1], [1, 0], (0.164 - 0.0084) * FD, (0.992 - 0.773) * FW); } // A407: แถวตามแนวตั้ง หันไปผนังขวา เวทีวิทยากรชิดขอบเหมือน A412/A410
+            { const O = P(0.773, 0.0084); labFill(O, [0, 1], [1, 0], (0.164 - 0.0084) * FD, (0.992 - 0.773) * FW, 'a407'); } // A407: แถวตามแนวตั้ง หันไปผนังขวา เวทีวิทยากรชิดขอบเหมือน A412/A410
 
             // หน้าห้องตามรูป: A412 / A410 = อิฐล่าง + กระจก + แถบเหลือง–ดำ MSU · International House (A407) = กรอบขาว + กระจก + ป้ายชื่อ
             const glassF = std(0x8fa3ad, { roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.45 });
@@ -868,6 +868,7 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
         if (k === 'complab') return p.concat([V(0.2, 0.205, y3), V(0.185, 0.26, y3), V(0.185, 0.612, y3), V(0.09, 0.612, y3)]);
         p.push(V(0.36, 0.28, y3), V(0.3, 0.34, (y3 + y4) / 2), V(0.36, 0.28, y4), V(0.37, 0.205, y4));
         if (k === 'a410') return p.concat([V(0.66, 0.205, y4), V(0.632, 0.257, y4), V(0.69, 0.343, y4)]); // ทางเดินบน → หน้าห้อง A410
+        if (k === 'a407') return p.concat([V(0.882, 0.205, y4), V(0.882, 0.17, y4)]); // ทางเดินบน → หน้าห้อง A407
         p.push(V(0.235, 0.205, y4));
         if (k === 'carrels') return p.concat([V(0.235, 0.43, y4)]);
         if (k === 'rooms') return p.concat([V(0.235, 0.487, y4), V(0.1, 0.487, y4)]);
@@ -950,7 +951,7 @@ export function createBuildingScene({ container, tip, hotspots: HS, onPick, getK
         const ol = offset(OUT, 0.6).map((p) => new THREE.Vector3(p[0], 0.05, p[1]));
         holoG.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(ol), new THREE.LineBasicMaterial({ color: 0x38d6ff })));
     }
-    const HOTC = { gate: 0x38d6ff, counter: 0xffd34d, secretary: 0xff9a6b, isan: 0xff6bc1, hall: 0x7cf2ff, booths: 0x4dff9a, nap: 0xc6f06b, carrels: 0xffb86b, complab: 0x5ee0c8, rooms: 0x8c9bff, lab: 0xd08bff, a410: 0xff8f8f };
+    const HOTC = { gate: 0x38d6ff, counter: 0xffd34d, secretary: 0xff9a6b, isan: 0xff6bc1, hall: 0x7cf2ff, booths: 0x4dff9a, nap: 0xc6f06b, carrels: 0xffb86b, complab: 0x5ee0c8, rooms: 0x8c9bff, lab: 0xd08bff, a410: 0xff8f8f, a407: 0xf4f07a };
     const HG = {
         base: new THREE.MeshStandardMaterial({ color: 0x1c5fc4, emissive: 0x0a3a90, emissiveIntensity: 0.7, transparent: true, opacity: 0.12, depthWrite: false, roughness: 0.4 }),
         glass: new THREE.MeshStandardMaterial({ color: 0x3aa0ff, emissive: 0x0b4fb0, emissiveIntensity: 0.6, transparent: true, opacity: 0.2, depthWrite: false }),
